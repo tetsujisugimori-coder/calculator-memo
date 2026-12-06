@@ -250,6 +250,7 @@ jobs:
       EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
       CHECKS_JOB_RESULT: ${{ needs.checks.result }}
       MATRIX_JOB_RESULT: ${{ needs.formal_scenario.result }}
+      FORMAL_AGGREGATE_OUT: gui-evidence/gui-aggregate
     steps:
       - name: Checkout exact PR head
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -264,14 +265,14 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: formal-gui-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}-*
-          path: formal-evidence
+          path: gui-evidence/formal-evidence
           merge-multiple: false
       - name: Capture checkout before tests
         run: bash e2e/record-ci-execution.sh before-tests
       - name: Reject incomplete or mixed six-job coverage
         id: gate
         if: always()
-        run: node e2e/aggregate-formal-gui.mjs formal-evidence
+        run: node e2e/aggregate-formal-gui.mjs gui-evidence/formal-evidence
       - name: Capture checkout after tests
         if: always()
         run: bash e2e/record-ci-execution.sh after-tests
@@ -280,7 +281,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: formal-gui-aggregate-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
-          path: gui-aggregate/
+          path: gui-evidence/gui-aggregate/
           retention-days: 7
           if-no-files-found: error
 
@@ -296,6 +297,7 @@ jobs:
       CHECKS_JOB_RESULT: ${{ needs.checks.result }}
       MATRIX_JOB_RESULT: ${{ needs.formal_scenario.result }}
       AGGREGATE_JOB_RESULT: ${{ needs.formal_aggregate.result }}
+      FORMAL_AUDIT_OUT: gui-evidence/formal-independent-audit
     steps:
       - name: Checkout exact PR head for independent artifact review
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -314,14 +316,14 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: formal-gui-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}-*
-          path: formal-review-originals
+          path: gui-evidence/formal-review-originals
           merge-multiple: false
       - name: Download official aggregate for comparison
         if: always()
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: formal-gui-aggregate-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
-          path: formal-review-official
+          path: gui-evidence/formal-review-official
       - name: Capture checkout before tests
         run: bash e2e/record-ci-execution.sh before-tests
       - name: Independent oracle negative controls
@@ -329,7 +331,7 @@ jobs:
         run: node --test e2e/review-formal-artifacts.node-test.mjs
       - name: Inspect original PNG bytes and independently reaggregate
         if: always()
-        run: node e2e/review-formal-artifacts.mjs formal-review-originals formal-review-official/result.json
+        run: node e2e/review-formal-artifacts.mjs gui-evidence/formal-review-originals gui-evidence/formal-review-official/result.json
       - name: Capture checkout after tests
         if: always()
         run: bash e2e/record-ci-execution.sh after-tests
@@ -338,7 +340,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: formal-gui-independent-audit-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
-          path: formal-independent-audit/
+          path: gui-evidence/formal-independent-audit/
           retention-days: 7
           if-no-files-found: error
 

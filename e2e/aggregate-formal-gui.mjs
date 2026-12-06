@@ -55,7 +55,8 @@ const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fil
 if (invokedDirectly) {
   const root = process.argv[2] || 'formal-evidence';
   const options = { sha: process.env.EXPECTED_SHA, run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT, checksResult: process.env.CHECKS_JOB_RESULT, matrixResult: process.env.MATRIX_JOB_RESULT };
-  await mkdir('gui-aggregate', { recursive: true });
+  const out = process.env.FORMAL_AGGREGATE_OUT || 'gui-aggregate';
+  await mkdir(out, { recursive: true });
   let result;
   try {
     result = await collectFormalGui(root, options);
@@ -65,7 +66,7 @@ if (invokedDirectly) {
     process.exitCode = 1;
     console.error(error);
   } finally {
-    await writeFile('gui-aggregate/result.json', JSON.stringify(result, null, 2) + '\n');
+    await writeFile(`${out}/result.json`, JSON.stringify(result, null, 2) + '\n');
     if (process.env.GITHUB_STEP_SUMMARY) {
       const summary = '## Formal GUI: six independent jobs\n\n' +
         'Result: **' + result.status + '**\n\n' +
