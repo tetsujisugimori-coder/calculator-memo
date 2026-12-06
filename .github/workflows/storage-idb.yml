@@ -57,7 +57,7 @@ jobs:
         if: always() && steps.browsers.outcome == 'success' && steps.boundary.outcome == 'success'
         timeout-minutes: 2
         env:
-          INDEPENDENT_REVIEW_LABEL: ci
+          INDEPENDENT_REVIEW_OUT: gui-evidence/storage-idb-independent
         run: node e2e/run-stage.mjs storage-idb-independent timeout --signal=TERM --kill-after=10s 100s node docs/maintenance/storage-idb-stage3b4/independent/review-browser.mjs
       - name: Capture checkout after tests
         if: always()
@@ -78,9 +78,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pr-storage-idb-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
-          path: |
-            gui-evidence/
-            docs/maintenance/storage-idb-stage3b4/independent/ci/
+          path: gui-evidence/
           retention-days: 7
           compression-level: 0
           if-no-files-found: error

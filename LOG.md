@@ -6,6 +6,7 @@
 - 変更理由: 受信の収集が先になった正常原票と送信欠落原票が旧検証器で同じ判定になる。既存PR workflowはPR HEADをcheckoutするため、統合済みの候補をPR HEADとして固定し、外部からtreeと実行実体を照合する。
 - 検証結果: Work Cloudで旧候補の正常原票から両エンジン由来の対照を固定し、同一入力で修正前後を比較。正式CIの結果は今回の最終HEADのChecksを参照。旧失敗run 44085777109の原票・原因は未確認。
 - 関連: PR #147、Issue #148。製品の保存経路、判定の権限、既存シナリオの期待値・時間制限は継続。正式GUI・原証拠保全・残存リスクの所有者判断を受入条件とする。
+- 初回正式CIの追補: HEAD `db87c02956dddd4f9c8e5724787ae65f8e1ebe6f` の [IndexedDB run 47644811833](https://github.com/tetsujisugimori-coder/calculator-memo/actions/runs/47644811833) は独立対照の出力13件が作業ツリーに生成され、試験後の実体採取で失敗。出力先を既存の `gui-evidence/` に移し、採取条件と試験の期待値を維持する。
 
 ## 2026-11-15 (JST): Separate public-reference document correction (Refs #148)
 - Change: replace only the private Space references in the two PR145 review records and the private Library identifier in the selective-plan verification record. Preserve all review findings, old failures, dates, public artifact hashes and Git history. No product, workflow or test changes.
