@@ -34,6 +34,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Set up pinned Node
         id: node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -51,6 +53,8 @@ jobs:
         run: |
           mkdir -p gui-evidence
           node e2e/run-stage.mjs app-install npm ci --ignore-scripts
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: CI failure and coverage contracts
         id: ci_contract
         run: node e2e/run-stage.mjs ci-contract node --test e2e/ci-contract.node-test.mjs e2e/formal-storage-recovery.node-test.mjs
@@ -74,6 +78,9 @@ jobs:
       - name: Pages static build
         id: pages_build
         run: node e2e/run-stage.mjs pages-build npm run build:pages
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Verify unchanged runtime source and captured bytes after execution
         id: source_after
         if: always() && steps.source_before.outcome == 'success'
@@ -163,6 +170,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Set up pinned Node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -188,11 +197,16 @@ jobs:
       - name: Install matching Chromium and WebKit (three-minute budget)
         id: browser_install
         run: node e2e/run-stage.mjs browser-install timeout --verbose --signal=TERM --kill-after=10s 180s node e2e/node_modules/playwright/cli.js install chromium webkit
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: Execute exactly one full historical GUI scenario
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/e2e/source-load-register.mjs
         id: gui
         run: node e2e/run-stage.mjs gui /usr/bin/time -v -o gui-evidence/gui-resources.log node e2e/run-formal-scenario.mjs
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Verify unchanged runtime source and captured bytes after execution
         id: source_after
         if: always() && steps.source_before.outcome == 'success'
@@ -243,6 +257,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Download all six independently verified artifacts
         id: download
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -250,10 +266,15 @@ jobs:
           pattern: formal-gui-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}-*
           path: formal-evidence
           merge-multiple: false
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: Reject incomplete or mixed six-job coverage
         id: gate
         if: always()
         run: node e2e/aggregate-formal-gui.mjs formal-evidence
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Upload formal aggregate decision
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -282,6 +303,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Pinned Node for builtin-only independent oracle
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -299,12 +322,17 @@ jobs:
         with:
           name: formal-gui-aggregate-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
           path: formal-review-official
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: Independent oracle negative controls
         if: always()
         run: node --test e2e/review-formal-artifacts.node-test.mjs
       - name: Inspect original PNG bytes and independently reaggregate
         if: always()
         run: node e2e/review-formal-artifacts.mjs formal-review-originals formal-review-official/result.json
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Preserve independent manifest and original-file hashes
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -331,6 +359,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Set up pinned Node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -349,12 +379,17 @@ jobs:
         run: |
           node e2e/run-stage.mjs backup-apt-config sudo --preserve-env=GITHUB_ACTIONS "$(command -v node)" e2e/configure-ci-apt.mjs
           node e2e/run-stage.mjs backup-browser-install timeout --signal=TERM --kill-after=10s 280s node e2e/node_modules/playwright/cli.js install --with-deps chromium webkit
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: Backup workflow contracts
         id: backup_contract
         run: node e2e/run-stage.mjs backup-contract node --test e2e/backup-ci.node-test.mjs
       - name: Eight backup mobile cases (five-minute limit)
         id: backup_gui
         run: node e2e/run-stage.mjs backup-gui timeout --signal=TERM --kill-after=10s 300s node e2e/run-backup-gui.mjs
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Preserve independent outcomes
         if: always()
         env:
@@ -393,6 +428,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Set up pinned Node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -411,12 +448,17 @@ jobs:
         run: |
           node e2e/run-stage.mjs restore-apt-config sudo --preserve-env=GITHUB_ACTIONS "$(command -v node)" e2e/configure-ci-apt.mjs
           node e2e/run-stage.mjs restore-browser-install timeout --signal=TERM --kill-after=10s 280s node e2e/node_modules/playwright/cli.js install --with-deps chromium webkit
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: Restore workflow contracts
         id: restore_contract
         run: node e2e/run-stage.mjs restore-contract node --test e2e/restore-ci.node-test.mjs
       - name: Eight restore mobile cases (five-minute limit)
         id: restore_gui
         run: node e2e/run-stage.mjs restore-gui timeout --signal=TERM --kill-after=10s 300s node e2e/run-restore-gui.mjs
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Preserve independent outcomes
         if: always()
         env:
@@ -455,6 +497,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Set up pinned Node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -473,12 +517,17 @@ jobs:
         run: |
           node e2e/run-stage.mjs recovery-apt-config sudo --preserve-env=GITHUB_ACTIONS "$(command -v node)" e2e/configure-ci-apt.mjs
           node e2e/run-stage.mjs recovery-browser-install timeout --signal=TERM --kill-after=10s 280s node e2e/node_modules/playwright/cli.js install --with-deps chromium webkit
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: Recovery workflow contracts
         id: recovery_contract
         run: node e2e/run-stage.mjs recovery-contract node --test e2e/recovery-ci.node-test.mjs
       - name: Eight recovery mobile cases (five-minute limit)
         id: recovery_gui
         run: node e2e/run-stage.mjs recovery-gui timeout --signal=TERM --kill-after=10s 300s node e2e/run-recovery-gui.mjs
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Preserve independent outcomes
         if: always()
         env:
@@ -517,6 +566,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Set up pinned Node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -535,12 +586,17 @@ jobs:
         run: |
           node e2e/run-stage.mjs selection-preview-apt-config sudo --preserve-env=GITHUB_ACTIONS "$(command -v node)" e2e/configure-ci-apt.mjs
           node e2e/run-stage.mjs selection-preview-browser-install timeout --signal=TERM --kill-after=10s 280s node e2e/node_modules/playwright/cli.js install --with-deps chromium webkit
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: Selection preview workflow contracts
         id: selection-preview_contract
         run: node e2e/run-stage.mjs selection-preview-contract node --test e2e/selection-preview-ci.node-test.mjs e2e/selection-space-contract.node-test.mjs
       - name: Eight selection-preview mobile cases (five-minute limit)
         id: selection-preview_gui
         run: node e2e/run-stage.mjs selection-preview-gui timeout --signal=TERM --kill-after=10s 300s node e2e/run-selection-preview-gui.mjs
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Preserve independent outcomes
         if: always()
         env:
@@ -578,6 +634,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Set up pinned Node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -596,6 +654,8 @@ jobs:
         run: |
           node e2e/run-stage.mjs quote-overflow-apt-config sudo --preserve-env=GITHUB_ACTIONS "$(command -v node)" e2e/configure-ci-apt.mjs
           node e2e/run-stage.mjs quote-overflow-browser-install timeout --signal=TERM --kill-after=10s 280s node e2e/node_modules/playwright/cli.js install --with-deps chromium webkit
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: Quote diagnostic syntax
         id: quote-overflow_contract
         run: node e2e/run-stage.mjs quote-overflow-contract node --check e2e/quote-overflow.mjs
@@ -607,6 +667,9 @@ jobs:
       - name: Acquisition timestamp collision RED GREEN and historical wrong-value control
         id: quote_timestamp
         run: GUI_EVIDENCE_DIR=gui-evidence/quote-timestamp node e2e/run-stage.mjs quote-timestamp node e2e/run-quote-timestamp-oracle.mjs
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Preserve independent outcomes
         if: always()
         env:

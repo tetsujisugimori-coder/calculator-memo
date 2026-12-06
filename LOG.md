@@ -1,5 +1,12 @@
 # Calculator Memo 開発履歴・設計判断
 
+## 2026-12-06 (JST): Stage 3B-12 の複数タブ原票と Actions 実行実体
+
+- 変更内容: 合成試験fixtureの送受信を送信元bootと送信試行のsequenceで照合。タブ内の連番、ランナーが確認した処理境界、記録先への到着順を区別する。終了時にbootごとの採取済み上限を照合する。PR試験ジョブでcheckout直後・試験前後のHEAD/tree/statusと、実行workflowのSHA・原バイトを取得する。
+- 変更理由: 受信の収集が先になった正常原票と送信欠落原票が旧検証器で同じ判定になる。既存PR workflowはPR HEADをcheckoutするため、統合済みの候補をPR HEADとして固定し、外部からtreeと実行実体を照合する。
+- 検証結果: Work Cloudで旧候補の正常原票から両エンジン由来の対照を固定し、同一入力で修正前後を比較。正式CIの結果は今回の最終HEADのChecksを参照。旧失敗run 44085777109の原票・原因は未確認。
+- 関連: PR #147、Issue #148。製品の保存経路、判定の権限、既存シナリオの期待値・時間制限は継続。正式GUI・原証拠保全・残存リスクの所有者判断を受入条件とする。
+
 ## 2026-11-15 (JST): Separate public-reference document correction (Refs #148)
 - Change: replace only the private Space references in the two PR145 review records and the private Library identifier in the selective-plan verification record. Preserve all review findings, old failures, dates, public artifact hashes and Git history. No product, workflow or test changes.
 - Reason: keep owner-only acquisition references and internal identifiers off current public document pages. This separately scoped branch starts at main ffd99fc404328c35bc365d8587c204e6174e5e66; Stage3B12 PR147 remains independent.

@@ -29,6 +29,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Dedicated temporary workspace
         run: mkdir -p "$TMPDIR"
       - name: Pinned Node
@@ -50,6 +52,8 @@ jobs:
           df -i "$GITHUB_WORKSPACE"
           npm ci --ignore-scripts
           npm ci --prefix e2e --ignore-scripts
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: Physical evidence node contracts
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/e2e/source-load-register.mjs
@@ -69,6 +73,9 @@ jobs:
         env:
           NODE_OPTIONS: --import=${{ github.workspace }}/e2e/source-load-register.mjs
         run: node e2e/physical/negative.mjs
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Verify unchanged runtime source and captured bytes after execution
         id: source_after
         if: always() && steps.source_before.outcome == 'success'
