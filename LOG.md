@@ -1,5 +1,11 @@
 # Calculator Memo 開発履歴・設計判断
 
+## 2026-12-07 (JST): Stage 3B-13A 実機原票のオフライン受入（#150）
+- 変更内容・理由: Work Cloudで固定入力と原票を別々に検査するCLIと合成対照を追加。PR #147の取込み待ちの間に、試験用配布や端末を使わず検証できる範囲を整備した。
+- 検証: Node v24.22.3で原票契約とCLIの21試験を実行。正常、収集順逆転、欠落、採取未完了、トランザクション違い、再接続中の誤作成とUNKNOWNを区別。正式CI結果はDraft PRのChecksで確認する。
+- 未解決事項: PR #147の取込み・統合後CI、実機ページ接続、試験用HTTPSオリジン・権限の確定、実機試験。Stage 3B HOLD、実データ書込み禁止。関連 [#150](https://github.com/tetsujisugimori-coder/calculator-memo/issues/150)。
+- 仕様と起動方法: [Stage 3B-13A](docs/maintenance/storage-device-stage3b13.md)。
+
 ## 2026-11-15 (JST): Separate public-reference document correction (Refs #148)
 - Change: replace only the private Space references in the two PR145 review records and the private Library identifier in the selective-plan verification record. Preserve all review findings, old failures, dates, public artifact hashes and Git history. No product, workflow or test changes.
 - Reason: keep owner-only acquisition references and internal identifiers off current public document pages. This separately scoped branch starts at main ffd99fc404328c35bc365d8587c204e6174e5e66; Stage3B12 PR147 remains independent.
