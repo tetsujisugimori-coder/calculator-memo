@@ -3,6 +3,7 @@
 ## 2026-12-07 (JST): Stage 3B-13A 実機原票のオフライン受入（#150）
 - 変更内容・理由: Work Cloudで固定入力と原票を別々に検査するCLIと合成対照を追加。PR #147の取込み待ちの間に、試験用配布や端末を使わず検証できる範囲を整備した。
 - 検証: Node v24.22.3で原票契約とCLIの21試験を実行。正常、収集順逆転、欠落、採取未完了、トランザクション違い、再接続中の誤作成とUNKNOWNを区別。正式CI結果はDraft PRのChecksで確認する。
+- 正式CI初回: [run 47788645708 の単体ジョブ](https://github.com/tetsujisugimori-coder/calculator-memo/actions/runs/47788645708/job/146525085347)で、復旧コピー管理の読取り失敗対照が1件失敗。同じNode v22.13.0を使い、初回読取りがmock設定より先に終わる順序を基準mainの隔離worktreeで再現した。mockを描画前に設定して実呼出しも確認し、同じ順序対照、当該ファイル15件、原票契約21件が成功。製品と既存判定の期待値は変更していない。
 - 未解決事項: PR #147の取込み・統合後CI、実機ページ接続、試験用HTTPSオリジン・権限の確定、実機試験。Stage 3B HOLD、実データ書込み禁止。関連 [#150](https://github.com/tetsujisugimori-coder/calculator-memo/issues/150)。
 - 仕様と起動方法: [Stage 3B-13A](docs/maintenance/storage-device-stage3b13.md)。
 
