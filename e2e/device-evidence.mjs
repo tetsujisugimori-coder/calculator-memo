@@ -12,8 +12,15 @@ const attachEvents = ['start', 'attach-readonly', 'readback'];
 const faultEvents = new Set(['transaction-abort', 'outcome-unknown']);
 const allowedEvents = new Set([...writeEvents, ...attachEvents, ...faultEvents, 'database-created']);
 
+function matches(pattern, value) {
+  return typeof value === 'string' && pattern.test(value);
+}
+
 function result(status, reason) {
-  return { status, reason, executionAllowed: false, writeAllowed: false, authority: 'NOT_ESTABLISHED' };
+  return {
+    status, reason, scope: 'SYNTHETIC_CONTRACT', deviceEvidenceStatus: 'NOT_TESTED',
+    executionAllowed: false, writeAllowed: false, authority: 'NOT_ESTABLISHED'
+  };
 }
 
 function fixedOrigin(origin) {
@@ -26,8 +33,8 @@ function fixedOrigin(origin) {
 }
 
 function validExpected(value) {
-  return value?.version === 1 && uuid.test(value.trialId) && gitObject.test(value.head)
-    && gitObject.test(value.tree) && sha256.test(value.buildDigest) && sha256.test(value.payloadDigest)
+  return value?.version === 1 && matches(uuid, value.trialId) && matches(gitObject, value.head)
+    && matches(gitObject, value.tree) && matches(sha256, value.buildDigest) && matches(sha256, value.payloadDigest)
     && fixedOrigin(value.origin) && scenarios.has(value.scenario);
 }
 
@@ -73,7 +80,7 @@ export function auditDeviceEvidence(expected, capture) {
   const phases = expected.scenario === 'save-read' ? ['write'] : ['write', 'attach'];
   const boots = new Map();
   for (const boot of capture.boots) {
-    if (!phases.includes(boot?.phase) || !uuid.test(boot?.bootId)
+    if (!phases.includes(boot?.phase) || !matches(uuid, boot?.bootId)
         || boots.has(boot.phase) || [...boots.values()].some(other => other.bootId === boot.bootId)) {
       return result('FAIL', 'invalid-or-duplicate-boot');
     }
@@ -82,7 +89,7 @@ export function auditDeviceEvidence(expected, capture) {
 
   const events = new Map(phases.map(phase => [phase, []]));
   for (const event of capture.events) {
-    if (!events.has(event?.phase) || !uuid.test(event?.bootId) || event.trialId !== expected.trialId
+    if (!events.has(event?.phase) || !matches(uuid, event?.bootId) || event.trialId !== expected.trialId
         || !safeCount(event.sequence) || !allowedEvents.has(event.kind)) {
       return result('FAIL', 'invalid-or-foreign-event');
     }
@@ -121,7 +128,7 @@ export function auditDeviceEvidence(expected, capture) {
       writtenOperation = request?.operationId;
       writeTransaction = request?.transactionId;
       const transactionEvents = ordered.filter(row => writeEvents.slice(1, 4).includes(row.kind));
-      if (request && (!uuid.test(writeTransaction)
+      if (request && (!matches(uuid, writeTransaction)
           || transactionEvents.some(row => row.transactionId !== writeTransaction))) {
         return result('FAIL', 'write-transaction-mismatch');
       }
@@ -130,11 +137,11 @@ export function auditDeviceEvidence(expected, capture) {
       uncertain = fault;
       continue;
     }
-    if (!uuid.test(writtenOperation) || ordered.slice(1).some(row => row.operationId !== writtenOperation)) {
+    if (!matches(uuid, writtenOperation) || ordered.slice(1).some(row => row.operationId !== writtenOperation)) {
       return result('FAIL', 'operation-mismatch');
     }
     const readback = ordered.at(-1);
-    if (!uuid.test(readback.transactionId) || readback.transactionId === writeTransaction
+    if (!matches(uuid, readback.transactionId) || readback.transactionId === writeTransaction
         || readTransactions.has(readback.transactionId)) {
       return result('FAIL', 'readback-transaction-mismatch');
     }

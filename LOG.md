@@ -1,5 +1,10 @@
 # Calculator Memo 開発履歴・設計判断
 
+## 2026-12-09 (JST): Stage 3B-13A 独立審査と取引ID照合の修正
+- Work Cloudで独立審査担当が v1 の P2 反例を固定。配列になった取引IDで重複または書込ID再利用が誤受理された。UUID・SHA識別子に文字列型を要求し、同じ原票を独立担当が再実行して2件とも拒否を確認。
+- v1出力で合成契約と実機未試験を明示。実機原票の帰属・再利用防止・原データ照合は別契約として追跡する。
+- #148で追跡する継承済みの保全ページ参照2箇所を現行ファイルから整理。Git履歴・証拠保管・共有設定に変更なし。Refs #148、#150。
+
 ## 2026-12-07 (JST): Stage 3B-13A 実機原票のオフライン受入（#150）
 - 変更内容・理由: Work Cloudで固定入力と原票を別々に検査するCLIと合成対照を追加。PR #147の取込み待ちの間に、試験用配布や端末を使わず検証できる範囲を整備した。
 - 検証: Node v24.22.3で原票契約とCLIの21試験を実行。正常、収集順逆転、欠落、採取未完了、トランザクション違い、再接続中の誤作成とUNKNOWNを区別。正式CI結果はDraft PRのChecksで確認する。
@@ -49,7 +54,7 @@
 - 試験fixtureのNode準備を処理予算から分離。0/200ms準備、ready→stalled marker→GNU timeout 124、TERM、stage timing、shell/子孫の終了とreapを確認。100ms処理・200ms kill-after・内2s外5s上限を維持。外側watchdog発火経路の全子孫停止保証は未検証。
 - 編集中局所検証: Node410/410、固定監査58/58、unit3114/3114、lint/type/Pages build成功。最終commit後の再受入と区別する。最終候補の結果はPR #145/Issue #144への実測追補を参照し、未確認CIを成功としない。
 - 通常push dry-runはUsername不足、候補8cac179のGitHub commit objectは404。履歴を捨てるsquashやforce更新は行わない。正規の同一履歴提出はBLOCKED。WebKitは7共有ライブラリ不足でNOT_TESTED、正式GUI全6条件と最終HEAD CIは未完了。
-- Stage 3B HOLD、executionAllowed=false、writeAllowed=false、authority=NOT_ESTABLISHED。製品接続・実データ書込みなし。限定マージNO。保全先: https://chatgpt.com/space/page_88e0a98e26b48191b00d2cac91810ee7 。旧失敗・原票・文書を保持。
+- Stage 3B HOLD、executionAllowed=false、writeAllowed=false、authority=NOT_ESTABLISHED。製品接続・実データ書込みなし。限定マージNO。保全先: 取得参照は非掲載 。旧失敗・原票・文書を保持。
 
 ## 2026-11-14 (JST): Stage 3B-11 原票保全とabort監査の再開
 
@@ -57,7 +62,7 @@
 - 同一の未提出abort原票削除反例を修正前6 PASS/1 FAILで再現。主transactionの開始・scope・読取・照合・書込要求・native abort・complete不在と、page/boot/session/operation束縛を検査。write request成功をabortの必須条件にしない。
 - Gの擬似ack消失はUNKNOWNと実commit・最終独立読戻しを別照合。実通信切断やOS停止の証明ではない。
 - 局所監査35件と新規19件成功。全ブラウザ・正式GUI・最終CI・原artifact監査はこの記録時点で未完了、限定マージNO。Stage 3B HOLD、製品接続禁止を維持。
-- Refs #144 / PR #145。[保全と復元監査](https://chatgpt.com/space/page_88e0a98e26b48191b00d2cac91810ee7)。旧失敗票・レビューは保持。
+- Refs #144 / PR #145。保全と復元監査（取得参照は非掲載）。旧失敗票・レビューは保持。
 
 
 ## 2026-11-14 (JST): Stage 3B-11 隔離原子更新検証の着手

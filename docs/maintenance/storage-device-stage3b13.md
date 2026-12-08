@@ -19,7 +19,7 @@ node e2e/device-evidence.mjs fixed-trial.json capture.json
 | 判定 | `PASS` は原票契約の一致、`FAIL` は矛盾、`INCOMPLETE` は欠測または採取未完了、`UNKNOWN` は捕捉した中断等により結果が未確定。後3者の終了コードは1。運用許可は全判定で false。 |
 
 ## 実機試験への接続
-[PR #147](https://github.com/tetsujisugimori-coder/calculator-memo/pull/147)の限定取込みおよび統合後CIを確認してから、実機ページの出力をこの契約に接続する。固定配布物の実バイト、試験用HTTPSオリジンとアクセス範囲は配布前に確認する。試行用に新規作成した合成DBだけを使い、未作成UUIDを読取り専用で指定した対照ではDB作成が発生しないことを観測する。実機の機種・OS・Safari版・実行形態・操作UTC・担当者と原票を一緒に保全し、原票読戻しは別担当が行う。
-この受入器のPASSが示すのは入力された証拠同士の整合性。端末の同一性、収集元が申告した操作の実行、実配信バイト、媒体耐久は別の根拠が必要。起動をまたぐ操作順は別記する。UNKNOWN後は原票の保全と診断読取りで停止する。Stage 3B HOLDを適用し、実データ書込みを禁止する。
+[PR #147](https://github.com/tetsujisugimori-coder/calculator-memo/pull/147)の限定取込みおよび統合後CIを確認してから、実機ページの出力と、別途設計する実機証拠の照合契約を接続する。固定配布物の実バイト、試験用HTTPSオリジンとアクセス範囲は配布前に確認する。試行用に新規作成した合成DBだけを使い、未作成UUIDを読取り専用で指定した対照ではDB作成が発生しないことを観測する。実機の機種・OS・Safari版・実行形態・操作UTC・担当者と原票を一緒に保全し、原票読戻しは別担当が行う。
+v1の判定は常に `scope: SYNTHETIC_CONTRACT`、`deviceEvidenceStatus: NOT_TESTED`。PASSは合成契約上の入力の整合性のみを表す。ポータルが出す手動観察原票の受入に転用しない。実機照合には試行ごとの未使用チャレンジ、元の合成データの再計算、承認済み配布物と端末の独立照合が必要。端末の同一性、収集元が申告した操作の実行、実配信バイト、媒体耐久は別の根拠が必要。起動をまたぐ操作順は別記する。UNKNOWN後は原票の保全と診断読取りで停止する。Stage 3B HOLDを適用し、実データ書込みを禁止する。
 
 関連 [#150](https://github.com/tetsujisugimori-coder/calculator-memo/issues/150)。

@@ -47,7 +47,8 @@ for (const scenario of ['save-read', 'reload-read', 'reopen-read']) {
   test(`${scenario}: accepts the fixed synthetic receipt`, () => {
     const { expected, capture } = fixture(scenario);
     assert.deepEqual(auditDeviceEvidence(expected, capture), {
-      status: 'PASS', reason: 'receipt-contract-matched', executionAllowed: false,
+      status: 'PASS', reason: 'receipt-contract-matched', scope: 'SYNTHETIC_CONTRACT',
+      deviceEvidenceStatus: 'NOT_TESTED', executionAllowed: false,
       writeAllowed: false, authority: 'NOT_ESTABLISHED'
     });
   });
@@ -74,6 +75,13 @@ const controls = [
   }],
   ['same read transaction reused after attach', 'FAIL', 'readback-transaction-mismatch', capture => {
     capture.events.at(-1).transactionId = firstReadTransaction;
+  }],
+  ['wrapped duplicate read transaction IDs', 'FAIL', 'readback-transaction-mismatch', capture => {
+    capture.events[4].transactionId = [firstReadTransaction];
+    capture.events.at(-1).transactionId = [firstReadTransaction];
+  }],
+  ['wrapped write transaction ID in readback', 'FAIL', 'readback-transaction-mismatch', capture => {
+    capture.events[4].transactionId = [writeTransaction];
   }],
   ['readback changed', 'FAIL', 'synthetic-readback-mismatch', capture => { capture.events.at(-1).generation = 2; }],
   ['receipt belongs to another operation', 'FAIL', 'operation-mismatch', capture => { capture.events.at(-1).operationId = attachBoot; }],
