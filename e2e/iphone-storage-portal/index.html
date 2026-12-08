@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>iPhone保存試験 | Calculator Memo</title>
+  <link rel="stylesheet" href="./portal.css">
+  <script type="module" src="./portal.mjs"></script>
+</head>
+<body>
+<header><div class="shell"><p>Calculator Memo · Stage 3B-13</p><h1>iPhone保存試験</h1><p class="intro">合成メモ3件で、Safariが読み返した内容を確認します。</p></div></header>
+<main class="shell">
+  <aside id="notice" role="status">接続を確認しています。</aside>
+  <div class="layout">
+    <section aria-labelledby="steps-title">
+      <h2 id="steps-title">試験項目</h2>
+      <ol id="steps"></ol>
+    </section>
+    <section class="panel" aria-labelledby="stage">
+      <p class="eyebrow">現在の工程</p>
+      <h2 id="stage" tabindex="-1">準備中</h2>
+      <dl class="guide">
+        <dt>操作</dt><dd id="operation"></dd>
+        <dt>見る場所</dt><dd id="observe"></dd>
+        <dt>期待結果</dt><dd id="expected"></dd>
+      </dl>
+      <p id="result" role="status" aria-live="polite"></p>
+      <label id="restart-confirm" hidden><input id="restart" type="checkbox"> この試行の画面を離れ、Safariを終了してから起動し直しました。</label>
+      <p class="actions"><button id="advance" type="button" disabled>次の操作</button><button id="pause" class="secondary" type="button" hidden>中断</button></p>
+    </section>
+  </div>
+  <section class="panel record" aria-labelledby="record-title">
+    <h2 id="record-title">保存状態と記録</h2>
+    <dl class="guide">
+      <dt>試行ID</dt><dd id="trial">未発行</dd>
+      <dt>起動ID</dt><dd id="boot">未発行</dd>
+      <dt>内容・件数</dt><dd id="comparison">未確認</dd>
+      <dt>SHA-256</dt><dd id="digest">未確認</dd>
+    </dl>
+    <p>スクリーンショット・画面録画の冒頭に、試行IDと工程が入るように撮影してください。原票の判定と端末自身の操作記録を照合します。</p>
+    <button id="export" class="secondary" type="button" disabled>試行原票を保存</button>
+    <details><summary>試験票・未実施項目</summary><ul id="pending"></ul>
+      <p>次段階は背景復帰、画面ロック、再接続、複数タブ読取りの順です。基本試験が成立してから着手します。</p>
+    </details>
+  </section>
+</main>
+</body>
+</html>
