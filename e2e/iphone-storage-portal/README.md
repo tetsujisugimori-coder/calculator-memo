@@ -10,7 +10,7 @@ Work Cloudで小画面の手順と原票出力を試作した。Loading Museum P
 
 ## 所有者の実機試験カード
 
-iPhoneで使うには別途試験専用HTTPSオリジン・配布対象者・実施期間・保存方法・承認済み固定版を取り決める必要がある。現段階のURLはPC専用。iPhone向け承認済みURLは未発行で、実機はNOT_TESTED。実配布実装には、隔離HTTPSを検証した起動条件と画面での自己申告欄を追加し、実際の端末・OS・Safari表示版を所有者が試験カードとともに提出する。UA単独を本人や端末の証明に使わない。
+iPhoneで使うには別途試験専用HTTPSオリジン・配布対象者・実施期間・保存方法・承認済み固定版を取り決める必要がある。iPhone向け承認済みURLは未発行で、実機はNOT_TESTED。限定HTTPS試作は有効期限・パスワード・配布版・試行チャレンジを確認し、画面で機種とiOSバージョンを自己申告する。UA単独を本人や端末の証明に使わない。
 
 | 試験 | 操作 | 観測と合格条件 | 失敗・停止 |
 | --- | --- | --- | --- |
@@ -37,3 +37,13 @@ Safari終了操作の動画や運用記録と、ページ再起動後の観測�
 ## ローカル検証
 
 `npm ci --prefix e2e --ignore-scripts` の後、`node e2e/node_modules/playwright/cli.js install chromium --only-shell` で固定ブラウザーを用意し、`node e2e/iphone-storage-portal/verify.mjs /tmp/calculator-memo-iphone-portal`。Work CloudのLinux Chromiumで1280px・390pxタッチ相当、連続観測、原票取得、途中中断UNKNOWN、固定版不一致停止、配信実バイト一致を確認する。作業ログに実測結果と固定SHAを記録する。
+
+## 限定HTTPS試作の運用条件
+
+配信者・受信者は所有者本人、端末は家庭内LAN上のiPhone 1台、期間は所有者が承認した最大24時間。家庭外からのポート転送や公開Pagesは使わない。配信先は専用のホスト名とポートで、iPhoneが警告なく信頼できる証明書を用意する。公開サイトのオリジンは使用しない。HTTP LANではWeb LocksやWeb Cryptoが使えない場合があり、試験を開始できない。HTTPループバック・LAN HTTP・HTTPSは別の保存領域である。
+
+`node server.mjs --https trial-config.json`。設定はprivateな作業フォルダーで管理する。項目は `origin`（末尾スラッシュなしのHTTPSオリジン）、`bindHost`（家庭内のプライベートIPv4、隔離確認では127.0.0.1）、`head`、`tree`、`buildDigest`、`challenge`（20文字以上のランダムURL安全文字列）、`expiresAt`（ISO 8601 UTC）、`accessPassword`（24文字以上のランダムURL安全文字列）、`keyFile`、`certFile`。アカウント名は `trial`。パスワード・鍵・配信設定をGitや成果物ZIPに含めない。
+
+別経路で所有者へ固定版・配布ZIP SHA-256・期間・提出先を記載したカードとURLを渡す。URLのフラグメントは `#build=<buildDigest>&head=<HEAD>&tree=<tree>&trial=<challenge>`。カードと照合し、通常Safariでのみ開始する。期限後はHTTP 410を返す。期限前に止めるにはサーバーを終了し、ポート閉鎖を別端末から確認する。原票は所有者の非公開保存先から再取得して、別担当が試行ID、3起動ID、時刻、期待する合成内容・件数・SHA-256、画面、操作記録、期限、未使用チャレンジを照合する。チャレンジ消費台帳は配信外で管理する。
+
+配信前に運用先・証明書・期間・受領先と、所有者の配信承認が必要。ローカルの開発HTTPS試験は運用承認・端末認定に使わない。再起動の自己申告やページ起動IDからOSによるブラウザー終了を断定しない。

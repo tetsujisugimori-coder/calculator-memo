@@ -35,3 +35,9 @@ summary { min-height: 44px; padding-block: 8px; cursor: pointer; }
   .layout > section:first-child { grid-row: 2; }
   .panel { padding: 14px; }
 }
+
+main > details { margin-block: 1rem; }
+main > details .guide dd { overflow-wrap: anywhere; }
+#operator:not([hidden]) { display: grid; gap: .7rem; margin-top: 1rem; }
+#operator label { display: block; }
+#operator input:not([type="checkbox"]) { display: block; width: 100%; max-width: 24rem; font: inherit; }

@@ -44,3 +44,65 @@ test('trace from another case cannot be aliased as this case evidence',()=>{cons
 
 test('a received change cannot hide missing invalidation behind phantom checking',()=>{const x=broadcastControl();Object.assign(x.events.find(e=>e.kind==='receive').decision,{status:'VALID',checking:true,reusable:false});assert.throws(()=>validateCase(x),/receive-must-invalidate-status/);});
 test('checking requires an actual active validation operation',()=>{const x=broadcastControl();Object.assign(x.events.find(e=>e.kind==='generate-finish').decision,{checking:true,reusable:false});assert.throws(()=>validateCase(x),/checking-requires-active-validation/);});
+
+function collectedBroadcast() {
+ const row=broadcastControl();
+ const last=new Map();
+ let window=0;
+ for(const e of row.events){
+  if(e.kind==='write-lock-acquired')window++;
+  e.observationWindow=window;
+  last.set(e.boot,e);
+  if(e.kind==='write-committed')window++;
+  if(e.kind==='send')e.posted=true;
+  if(e.kind==='receive')e.sendSequence=row.events.find(s=>s.kind==='send'&&s.messageId===e.messageId).sequence;
+ }
+ row.collection={status:'complete',boots:[...last.values()].map(e=>({
+  boot:e.boot,pageId:e.pageId,pageOrdinal:e.pageOrdinal,through:e.sequence,boundary:'closed',
+ }))};
+ return row;
+}
+test('receive collected before its cross-tab send is accepted without changing producer order',()=>{
+ const row=collectedBroadcast();
+ const i=row.events.findIndex(e=>e.kind==='send');
+ const [send]=row.events.splice(i,1);
+ const j=row.events.findIndex(e=>e.kind==='receive'&&e.messageId===send.messageId);
+ row.events.splice(j+1,0,send);
+ assert.equal(validateCase(row),true);
+});
+test('an absent exact send still fails when the collector finished',()=>{
+ const row=collectedBroadcast();
+ const receive=row.events.find(e=>e.kind==='receive');
+ receive.sendSequence+=500;
+ assert.throws(()=>validateCase(row),/actual-send-required/);
+});
+test('a send attempt without a successful post does not explain an observed receive',()=>{
+ const row=collectedBroadcast();
+ row.events.find(e=>e.kind==='send').posted=false;
+ assert.throws(()=>validateCase(row),/successful-post-required/);
+});
+test('a second delivery of the same post to one boot is rejected',()=>{
+ const row=collectedBroadcast();
+ const i=row.events.findIndex(e=>e.kind==='receive');
+ row.events.splice(i+1,0,structuredClone(row.events[i]));
+ renumber(row);
+ const entry=row.collection.boots.find(e=>e.boot===row.events[i].boot);
+ entry.through++;
+ assert.throws(()=>validateCase(row),/duplicate-delivery-for-send-attempt/);
+});
+test('a complete-looking row is rejected when its collector is still running',()=>{
+ const row=collectedBroadcast();
+ row.collection.status='running';
+ assert.throws(()=>validateCase(row),/collection-incomplete/);
+});
+test('truncated producer tail is detected against its acknowledged high-water mark',()=>{
+ const row=collectedBroadcast();
+ row.events.pop();
+ assert.throws(()=>validateCase(row),/collection-high-water-mismatch/);
+});
+test('an intra-producer order violation is still rejected',()=>{
+ const row=collectedBroadcast();
+ const [first,second]=row.events;
+ [row.events[0],row.events[1]]=[second,first];
+ assert.throws(()=>validateCase(row),/page-monotonic-sequence/);
+});
