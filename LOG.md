@@ -1,5 +1,9 @@
 # Calculator Memo 開発履歴・設計判断
 
+## 2026-12-11 (JST): Pages公開経路の分離試作
+- 変更内容: #146およびActions Reliability Lab #13の初期適用として、現行の結合経路、切替手順、統合後CIの隔離YAML、故障対照を記録。
+- 検証範囲: Work Cloudの合成・静的対照。現行公開経路の切替・実公開は別判断。#147の限定取込みはHOLD。
+
 ## 2026-11-15 (JST): Separate public-reference document correction (Refs #148)
 - Change: replace only the private Space references in the two PR145 review records and the private Library identifier in the selective-plan verification record. Preserve all review findings, old failures, dates, public artifact hashes and Git history. No product, workflow or test changes.
 - Reason: keep owner-only acquisition references and internal identifiers off current public document pages. This separately scoped branch starts at main ffd99fc404328c35bc365d8587c204e6174e5e66; Stage3B12 PR147 remains independent.

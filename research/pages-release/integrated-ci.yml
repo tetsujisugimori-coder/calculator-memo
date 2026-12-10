@@ -1,0 +1,73 @@
+# Inactive proposal. Keep outside .github/workflows until cutover approval.
+name: Verify integrated Calculator Memo
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Approved main commit (full SHA)
+        required: true
+        type: string
+      tree:
+        description: Approved Git tree (full SHA)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check dispatch ref, account and attempt
+        env:
+          DISPATCH_REF: ${{ github.ref }}
+          REQUEST_ACTOR: ${{ github.actor }}
+          TRIGGER_ACTOR: ${{ github.triggering_actor }}
+          OWNER_ACCOUNT: ${{ github.repository_owner }}
+        run: |
+          set -eu
+          test "$DISPATCH_REF" = refs/heads/main
+          test -n "$OWNER_ACCOUNT"
+          test "$REQUEST_ACTOR" = "$OWNER_ACCOUNT"
+          test "$TRIGGER_ACTOR" = "$OWNER_ACCOUNT"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify integrated identity before running repository code
+        env:
+          EXPECTED_COMMIT: ${{ inputs.commit }}
+          EXPECTED_TREE: ${{ inputs.tree }}
+          DISPATCH_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_TREE" =~ ^[0-9a-f]{40}$ ]]
+          test "$DISPATCH_SHA" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          test -z "$(git status --porcelain)"
+          printf 'checkout=%s tree=%s run=%s attempt=%s\n' \
+            "$EXPECTED_COMMIT" "$EXPECTED_TREE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.13.0
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npx --no-install tsc --noEmit
+      - run: npm run build
+      - run: npm run build:pages
+      - name: Verify checkout at completion
+        env:
+          EXPECTED_COMMIT: ${{ inputs.commit }}
+          EXPECTED_TREE: ${{ inputs.tree }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          test -z "$(git status --porcelain --untracked-files=no)"
