@@ -1,0 +1,166 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Calculator Memo 統合研究・確認室</title>
+<style>
+:root{--ink:#13263a;--muted:#40566b;--bg:#eaf2f5;--card:#fefefe;--edge:#9db6c3;--accent:#005d59;--dark:#112d3b;color-scheme:light dark}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:69rem;margin:auto;padding:1rem}header{background:var(--dark);color:#f4ffff;padding:1.3rem;border-radius:1rem}h1{font-size:clamp(1.6rem,6vw,3.2rem);line-height:1.1;margin:.4rem 0}h2,h3{line-height:1.25;margin:.3rem 0 .5rem}header .tag{color:#94e7d3}.tag{font-weight:700;color:var(--accent);font-size:.93rem}nav,.row{display:flex;flex-wrap:wrap;gap:.55rem;margin:1rem 0}button,select,input{max-width:100%;background:var(--card);color:var(--ink);border:1px solid var(--edge);border-radius:.55rem;min-height:44px;padding:.47rem .7rem;font:inherit}button[aria-pressed=true]{outline:2px solid var(--accent);color:var(--accent)}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}article{background:var(--card);border:1px solid var(--edge);border-radius:1rem;padding:1rem;margin:.7rem 0;min-width:0;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:.6rem}p{margin:.35rem 0 .7rem}.muted{color:var(--muted)}.layer{background:var(--bg);border-radius:.6rem;padding:.65rem .8rem}.narrow{width:min(100%,390px)}a{color:var(--accent)}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem 0}details{margin:.6rem 0}summary{min-height:38px;cursor:pointer}label{display:grid;max-width:100%;gap:.2rem}footer{margin:1rem 0;color:var(--muted)}@media(prefers-color-scheme:dark){:root{--ink:#edfaff;--muted:#b7cadd;--bg:#081d28;--card:#132d3b;--edge:#506b7d;--accent:#81e4cf;--dark:#153646}}
+</style><main><header><div class="tag">Calculator Memo · BA〜BO</div><h1>統合研究・確認室</h1><p>まず「保存技術」で正常例と「保存成功表示と実際の不一致」を比べてください。表示が成功でも、6層それぞれの判定は同じではありません。</p><p>この単体HTMLは本人確認用の模型・固定試験結果です。現用データや公開設定には接続しません。</p></header><nav id="tabs" aria-label="確認室"></nav><section id="panel"></section><p id="notice" aria-live="polite"></p><footer>Stage 3B全体はHOLD。実機結果・正式CI・証拠保全・本番公開は相互に代用しません。</footer></main>
+<script id="data" type="application/json">{"refs":[{"name":"main（取得時）","head":"31e667e891e98b699372ef8b6ee39811d60f0644","tree":"81a4a01486b9670654d59927b17a566141bbbef5","status":"比較基準","note":"実公開中のHTMLとこのtreeの一致は別判定。","url":"https://github.com/tetsujisugimori-coder/calculator-memo/commit/31e667e891e98b699372ef8b6ee39811d60f0644"},{"name":"PR #147","head":"585cfb322e2b216cc4b60f48cd8e9b320a418b7f","tree":"f94534c3339e88cf11f4bce117da19693644c3d6","status":"限定統合HOLD","note":"既存正式CI 14成功・1スキップ。現mainは祖先。#148の条件付き承認は変更しない。","url":"https://github.com/tetsujisugimori-coder/calculator-memo/pull/147"},{"name":"PR #151","head":"73d2ddfd6cc841abbb3b5e328f742b591a5e1122","tree":"74cc7d93af43fb337070f5b9c2634c3cf49de890","status":"限定技術確認／正式受入HOLD","note":"既存正式CI 13成功・1スキップ。初回FAIL原票を維持。","url":"https://github.com/tetsujisugimori-coder/calculator-memo/pull/151"},{"name":"PR #152","head":"9b83e54c7c1096d6cf64d592e940e044aef60a76","tree":"2017d75f9ff391929f90145282801d2245fbd00a","status":"研究候補／実機NOT_TESTED","note":"既存正式CI 14成功・1スキップ、GUI 6条件1,128検査。#151上。現用データ不使用。","url":"https://github.com/tetsujisugimori-coder/calculator-memo/pull/152"},{"name":"PR #153","head":"08b48074b3f1fa24827dc2349fda378856c15624","tree":"39e320ba736a2c0d88b60925f44142881263c0fe","status":"公開分離HOLD","note":"正式CI 0。候補は未接続の研究ファイル。","url":"https://github.com/tetsujisugimori-coder/calculator-memo/pull/153"}],"compare":"計算器関数はmainと#152で同一bytes、8式を別ロードして一致。現用版と候補版のメモ全機能・保存領域を比べた結果ではありません。画面幅の切替もこの比較カードだけです。","evidence":"公式メタデータ27件、原ZIP保管4包み・405,191,671 Bを再監査。正式長期保全とEAMはHOLD。初回FAILは別保存・別件。","route":[["main更新／通常CI","旧経路ではmain更新でPages対象。既報履歴と固定workflowで比較。今回、本番設定の再読取りができない項目はUNKNOWN。"],["承認済み固定版","HEAD・tree・成果物SHAと承認を結ぶ。承認後に候補が変わる場合は失効。"],["旧Run・外部連携","独立の経路として監査する。外部サービスと実効資格は未確認。"],["失敗時の維持と復旧","候補検証に失敗なら公開版維持。復旧は別の固定版と承認。現在は隔離試作。"]],"routeCases":[["main更新と公開は別","main：MAIN_ONLY（公開 不変）"],["通常CIは公開しない","ci：CI_ONLY（公開 不変）"],["承認なしの要求を拒否","candidate：CANDIDATE_ONLY（公開 不変） ／ request：STALE_OR_MISSING_APPROVAL（公開 不変）"],["旧Runの再実行（模型）を拒否","candidate：CANDIDATE_ONLY（公開 不変） ／ approve：APPROVAL_RECORDED（公開 不変） ／ request：CHANNEL_DENIED（公開 不変）"],["外部連携からの要求（模型）を拒否","candidate：CANDIDATE_ONLY（公開 不変） ／ approve：APPROVAL_RECORDED（公開 不変） ／ request：CHANNEL_DENIED（公開 不変）"],["承認された候補だけを公開（模型）","candidate：CANDIDATE_ONLY（公開 不変） ／ approve：APPROVAL_RECORDED（公開 不変） ／ request：PUBLISH_SIMULATED（公開 33333333）"],["候補更新で承認失効","candidate：CANDIDATE_ONLY（公開 不変） ／ approve：APPROVAL_RECORDED（公開 不変） ／ candidate：CANDIDATE_ONLY（公開 不変） ／ request：STALE_OR_MISSING_APPROVAL（公開 不変）"],["検証失敗なら既存版を維持","candidate：CANDIDATE_ONLY（公開 不変） ／ approve：APPROVAL_RECORDED（公開 不変） ／ request：VERIFY_FAILED_KEEP_LIVE（公開 不変）"],["保存済み旧版へ別承認で復旧（模型）","candidate：CANDIDATE_ONLY（公開 不変） ／ approve：APPROVAL_RECORDED（公開 不変） ／ request：ROLLBACK_SIMULATED（公開 11111111）"],["所有者以外の承認を拒否","candidate：CANDIDATE_ONLY（公開 不変） ／ approve：NO_OWNER_APPROVAL（公開 不変） ／ request：STALE_OR_MISSING_APPROVAL（公開 不変）"],["使った承認では再実行できない","candidate：CANDIDATE_ONLY（公開 不変） ／ approve：APPROVAL_RECORDED（公開 不変） ／ request：PUBLISH_SIMULATED（公開 33333333） ／ request：STALE_OR_MISSING_APPROVAL（公開 不変）"],["別ダイジェストは同じ承認を利用できない","candidate：CANDIDATE_ONLY（公開 不変） ／ approve：APPROVAL_RECORDED（公開 不変） ／ request：STALE_OR_MISSING_APPROVAL（公開 不変）"]],"faultNotes":[["正常","同一世代の式・結果・メモ・履歴を照合する。"],["保存途中停止","実SQLiteの合成対照ではCOMMIT前に停止しても旧一式が残った。"],["通知欠落・到着順逆転","通知を永続化または最新性の証明としない。"],["複数タブ競合／古い判断資料","協調保存の世代照合は合成実測。旧版による現用保存は試していない。"],["保存表示と実態が異なる","保存完了表示だけでなく、読み戻して照合する。"]],"r1":[{"id":"R1","label":"起動・画面表示・基本計算"},{"id":"R2","label":"合成メモの保存・再読込み"},{"id":"R3","label":"Safari終了・再起動"},{"id":"R4","label":"バックグラウンド・復帰"},{"id":"R5","label":"複数タブの競合"},{"id":"R6","label":"旧版と新版の競合"},{"id":"R7","label":"通信切断・再接続"},{"id":"R8","label":"保存失敗・復旧"},{"id":"R9","label":"古い判断資料の失効"},{"id":"R10","label":"保存領域の隔離"}],"math":[{"formula":"2+3*4","expected":"14","main":"{\"value\":14,\"resultText\":\"14\",\"displayExpression\":\"2 ＋ 3 × 4\"}","candidate":"{\"value\":14,\"resultText\":\"14\",\"displayExpression\":\"2 ＋ 3 × 4\"}","record":"計算式・結果を同じ世代に結ぶ模型。製品履歴未検証。"},{"formula":"(2+3)*4","expected":"20","main":"{\"value\":20,\"resultText\":\"20\",\"displayExpression\":\"(2 ＋ 3) × 4\"}","candidate":"{\"value\":20,\"resultText\":\"20\",\"displayExpression\":\"(2 ＋ 3) × 4\"}","record":"計算式・結果を同じ世代に結ぶ模型。製品履歴未検証。"},{"formula":"200+10%","expected":"200.1（絶対値として加算）","main":"{\"value\":200.1,\"resultText\":\"200.1\",\"displayExpression\":\"200 ＋ 10%\"}","candidate":"{\"value\":200.1,\"resultText\":\"200.1\",\"displayExpression\":\"200 ＋ 10%\"}","record":"計算式・結果を同じ世代に結ぶ模型。製品履歴未検証。"},{"formula":"200*10%","expected":"20","main":"{\"value\":20,\"resultText\":\"20\",\"displayExpression\":\"200 × 10%\"}","candidate":"{\"value\":20,\"resultText\":\"20\",\"displayExpression\":\"200 × 10%\"}","record":"計算式・結果を同じ世代に結ぶ模型。製品履歴未検証。"},{"formula":"0.1+0.2","expected":"0.30000000000000004（表示は0.3）","main":"{\"value\":0.30000000000000004,\"resultText\":\"0.3\",\"displayExpression\":\"0.1 ＋ 0.2\"}","candidate":"{\"value\":0.30000000000000004,\"resultText\":\"0.3\",\"displayExpression\":\"0.1 ＋ 0.2\"}","record":"計算式・結果を同じ世代に結ぶ模型。製品履歴未検証。"},{"formula":"2 × 3 ＋ 1","expected":"7","main":"{\"value\":7,\"resultText\":\"7\",\"displayExpression\":\"2 × 3 ＋ 1\"}","candidate":"{\"value\":7,\"resultText\":\"7\",\"displayExpression\":\"2 × 3 ＋ 1\"}","record":"計算式・結果を同じ世代に結ぶ模型。製品履歴未検証。"},{"formula":"1/0","expected":"0では割れません","main":"0では割れません","candidate":"0では割れません","record":"エラーのため合成保存対象外"},{"formula":"2+","expected":"式が不完全","main":"式が不完全です","candidate":"式が不完全です","record":"エラーのため合成保存対象外"}]}</script><script>(function(root){
+"use strict";
+const labels={completeness:"完全性",consistency:"整合性",atomicity:"原子性",durability:"永続性",freshness:"最新性",recoverability:"復旧可能性"};
+const expected={"2+3":"5","7*6":"42","8/2":"4"};
+const keys=["expression","result","memo","history"];
+const fact=(status,reason)=>({status,reason});
+function inspect(s){
+ if(!s||!s.id||!Number.isInteger(s.generation))return {complete:false,consistent:false};
+ const rows=keys.map(k=>s[k]);
+ const complete=rows.every((r,i)=>r&&Number.isInteger(r.generation)&&(i!==3?typeof r.value==="string":Array.isArray(r.entries)&&r.entries.length>0&&r.entries.every(e=>e&&typeof e.id==="string"&&typeof e.expression==="string"&&typeof e.result==="string"&&Number.isInteger(e.generation))));
+ if(!complete)return {complete,consistent:false};
+ const e=s.expression.value,r=s.result.value;
+ return {complete,consistent:rows.every(x=>x.generation===s.generation)&&Object.hasOwn(expected,e)&&expected[e]===r&&s.history.entries.some(x=>x.id===s.id&&x.expression===e&&x.result===r&&x.generation===s.generation)};
+}
+function same(a,b){return !!(a&&b&&inspect(a).complete&&inspect(b).complete&&a.id===b.id&&a.generation===b.generation&&keys.slice(0,3).every(k=>a[k].generation===b[k].generation&&a[k].value===b[k].value)&&JSON.stringify(a.history)===JSON.stringify(b.history))}
+function evaluate({snapshot:s,reopened,trace,witness,recovery}){
+ const i=inspect(s), rec=inspect(recovery?.snapshot);
+ const current=reopened===undefined?s:reopened, cur=inspect(current);
+ let out={
+ completeness:i.complete?fact("PASS","式・結果・メモ・履歴がある"):fact("FAIL","必須項目が欠けるか型が無効"),
+ consistency:!i.complete?fact("UNKNOWN","必須項目不足で照合不能"):i.consistent?fact("PASS","同一世代の式・結果・履歴が固定期待値と一致"):fact("FAIL","世代、固定期待値、履歴の対応のうち少なくとも一つが不一致"),
+ atomicity:!trace?fact("NOT_TESTED","中断対照を観測していない"):same(s,reopened)&&(trace==="old-intact"||trace==="all-committed")?fact("PASS","中断対照後に旧一式または新一式が残った（模型内）"):fact("FAIL","中断対照で一式を確認できない"),
+ durability:reopened===undefined?fact("NOT_TESTED","再読込みの対照なし"):same(s,reopened)?fact("PASS","模型の再読込み値が一致。物理永続化の証拠ではない"):fact("FAIL","再読込み値は保存表示・採取値と一致しない"),
+ freshness:!witness?.trusted||!Number.isInteger(witness.generation)||!Number.isInteger(current?.generation)?fact("UNKNOWN","別の有効な基準がない"):current.generation<witness.generation?fact("FAIL","別基準より古い世代"):current.generation>witness.generation?fact("UNKNOWN","基準を上回る未確認世代"):!cur.consistent||!witness.snapshot?fact("UNKNOWN","同世代だが再読込み内容の独立照合が成立しない"):same(current,witness.snapshot)?fact("PASS","模型の別基準に世代と内容が一致"):fact("FAIL","同世代でも別基準と内容が異なる"),
+ recoverability:!recovery?fact("NOT_TESTED","復旧対照なし"):!recovery.exercised?fact("UNKNOWN","候補はあるが復旧未試験"):rec.complete&&rec.consistent?fact("PASS","合成候補の再読込みを照合。最新版の認定ではない"):fact("FAIL","復旧対照に完全・整合した内容がない")
+ };return out
+}
+function tuple(g,e="2+3",r=expected[e]){return {id:"SYNTH-CALC",generation:g,expression:{generation:g,value:e},result:{generation:g,value:r},memo:{generation:g,value:"合成メモ"},history:{generation:g,entries:[{id:"SYNTH-CALC",expression:e,result:r,generation:g}]}}}
+const old=tuple(1), clean=tuple(2,"7*6"), trusted={trusted:true,generation:2,snapshot:clean};
+const data=[
+ ["normal","正常",clean,clean,"all-committed",trusted,{snapshot:clean,exercised:true}],
+ ["expression-only","式だけ保存",{id:clean.id,generation:2,expression:clean.expression},null,"partial",trusted],
+ ["result-only","結果だけ保存",{id:clean.id,generation:2,result:clean.result},null,"partial",trusted],
+ ["generation-mix","式と結果が別の世代",{...clean,result:old.result},undefined,undefined,trusted],
+ ["memo-missing","メモ本文が欠落",{...clean,memo:null},undefined,undefined,trusted],
+ ["interrupted","保存処理の途中で停止",old,old,"old-intact",trusted,{snapshot:old,exercised:true}],
+ ["display-mismatch","保存成功表示と再読込みが不一致",clean,old,undefined,trusted],
+ ["old-generation","旧世代が読み出された",old,old,undefined,trusted,{snapshot:old,exercised:true}],
+ ["recovery-unknown-latest","復旧できても最新版とは不明",old,old,undefined,null,{snapshot:old,exercised:true}],
+ ["candidate-only","復旧候補があるだけ",old,undefined,undefined,null,{snapshot:old,exercised:false}],
+ ["target-unavailable","新しいが基準未採取",tuple(3),undefined,undefined,trusted],
+ ["missing-notification","通知の欠落",clean,clean,undefined,trusted],
+ ["out-of-order","通知が逆順で到着",old,old,undefined,trusted],
+ ["cooperative-stale","同時保存・古い協調要求は保留",clean,clean,undefined,trusted,{snapshot:old,exercised:true}]
+ ];
+const cases=data.map(([id,title,snapshot,reopened,trace,witness,recovery])=>({id,title,snapshot,reopened,trace,witness,recovery}));
+const api={labels,cases,evaluate,get(id){const f=cases.find(x=>x.id===id);return f?{case:f,verdicts:evaluate(f)}:null}};
+if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.CalculatorStorageLab=api;
+})(globalThis);
+</script><script>/* BE: deterministic educational model. No GitHub, network, filesystem, credentials or deployment APIs. */
+(function (root) {
+  "use strict";
+  const digest = char => char.repeat(64);
+  const versions = Object.freeze({ old: digest("1"), live: digest("2"), next: digest("3"), changed: digest("4") });
+  function execute(steps) {
+    const state = { main: versions.live, live: versions.live, candidate: null, revision: 0,
+      approvals: new Map(), issued: new Set(), releases: new Set([versions.old, versions.live]), audit: [] };
+    function one(e) {
+      if (e.type === "main") { state.main = e.digest; return "MAIN_ONLY"; }
+      if (e.type === "ci") return "CI_ONLY";
+      if (e.type === "candidate") {
+        state.candidate = e.digest; state.revision++;
+        return "CANDIDATE_ONLY";
+      }
+      if (e.type === "approve") {
+        if (e.actor !== "owner-fixture") return "NO_OWNER_APPROVAL";
+        if (state.issued.has(e.id)) return "APPROVAL_ID_USED";
+        if (e.kind === "rollback" ? !state.releases.has(e.digest) : e.kind !== "publish" || e.digest !== state.candidate) return "UNKNOWN_TARGET";
+        state.issued.add(e.id);
+        state.approvals.set(e.id, { digest: e.digest, kind: e.kind, revision: state.revision, previous: state.live });
+        return "APPROVAL_RECORDED";
+      }
+      if (e.type === "request") {
+        if (e.channel !== "release-fixture") return "CHANNEL_DENIED";
+        const a = state.approvals.get(e.id);
+        if (!a || a.revision !== state.revision || a.previous !== state.live || a.kind !== e.kind || a.digest !== e.digest) return "STALE_OR_MISSING_APPROVAL";
+        if (e.kind === "publish" && e.digest !== state.candidate) return "TARGET_CHANGED";
+        state.approvals.delete(e.id);
+        if (e.verification !== true) return "VERIFY_FAILED_KEEP_LIVE";
+        state.live = e.digest; state.releases.add(e.digest); return e.kind === "rollback" ? "ROLLBACK_SIMULATED" : "PUBLISH_SIMULATED";
+      }
+      return "INVALID_EVENT";
+    }
+    for (const step of steps) {
+      const before = state.live;
+      const code = one(step);
+      state.audit.push({ operation: step.type, channel: step.channel || null, approvalId: step.id || null, before, after: state.live, code });
+    }
+    return { main: state.main, live: state.live, candidate: state.candidate, audit: state.audit };
+  }
+  const candidate = (d = versions.next) => ({type:"candidate", digest:d});
+  const approval = (d = versions.next, kind="publish",id="a",actor="owner-fixture") => ({type:"approve",id,kind,actor,digest:d});
+  const request = (opts={}) => ({type:"request",channel:"release-fixture",id:"a",kind:"publish",digest:versions.next,verification:true,...opts});
+  const fixtures = [
+    ["main-only","main更新と公開は別",[{type:"main",digest:versions.next}],"MAIN_ONLY",versions.live],
+    ["ordinary-ci","通常CIは公開しない",[{type:"ci"}],"CI_ONLY",versions.live],
+    ["no-approval","承認なしの要求を拒否",[candidate(),request()],"STALE_OR_MISSING_APPROVAL",versions.live],
+    ["old-run","旧Runの再実行（模型）を拒否",[candidate(),approval(),request({channel:"legacy-rerun-fixture"})],"CHANNEL_DENIED",versions.live],
+    ["external","外部連携からの要求（模型）を拒否",[candidate(),approval(),request({channel:"external-fixture"})],"CHANNEL_DENIED",versions.live],
+    ["exact-pin","承認された候補だけを公開（模型）",[candidate(),approval(),request()],"PUBLISH_SIMULATED",versions.next],
+    ["candidate-changed","候補更新で承認失効",[candidate(),approval(),candidate(versions.changed),request()],"STALE_OR_MISSING_APPROVAL",versions.live],
+    ["verify-fail","検証失敗なら既存版を維持",[candidate(),approval(),request({verification:false})],"VERIFY_FAILED_KEEP_LIVE",versions.live],
+    ["rollback","保存済み旧版へ別承認で復旧（模型）",[candidate(),approval(versions.old,"rollback"),request({digest:versions.old,kind:"rollback"})],"ROLLBACK_SIMULATED",versions.old],
+    ["forged-approval","所有者以外の承認を拒否",[candidate(),approval(versions.next,"publish","a","external-fixture"),request()],"STALE_OR_MISSING_APPROVAL",versions.live],
+    ["consumed","使った承認では再実行できない",[candidate(),approval(),request(),request()],"STALE_OR_MISSING_APPROVAL",versions.next],
+    ["pin-mismatch","別ダイジェストは同じ承認を利用できない",[candidate(),approval(),request({digest:versions.changed})],"STALE_OR_MISSING_APPROVAL",versions.live]
+  ].map(([id,label,steps,expectedCode,expectedLive])=>({id,label,steps,expectedCode,expectedLive}));
+  function run(id) {
+    const f = fixtures.find(x=>x.id===id);
+    if (!f) throw new Error("Unknown fixture");
+    return execute(f.steps);
+  }
+  const api = { versions, cases: fixtures.map(({id,label})=>({id,label})), run, execute };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.CalculatorPublicationLab = api;
+})(typeof globalThis === "undefined" ? this : globalThis);
+</script><script>
+"use strict";
+const d=JSON.parse(document.querySelector("#data").textContent),tabs=document.querySelector("#tabs"),panel=document.querySelector("#panel"),notice=document.querySelector("#notice");
+function e(tag,val,p=panel){const n=document.createElement(tag);n.textContent=val;p.append(n);return n}
+function article(t,s,p=panel){const a=e("article","",p);e("div",s,a).className="tag";e("h2",t,a);return a}
+function btn(t,f,p){const b=e("button",t,p);b.type="button";b.onclick=f;return b}
+function link(t,u,p){const a=e("a",t,p);a.href=u;return a}
+function select(title,vals,fn,p){const n=e("select","",e("label",title,p));for(const [v,t] of vals){const o=e("option",t,n);o.value=v}n.onchange=()=>fn(n.value);return n}
+let demoCase=null; const lab=globalThis.CalculatorStorageLab;
+function fixed(){const b=article("製品比較","固定Gitの識別・幅比較｜現用版へ接続しない");const q=e("div","",b);q.className="row";
+ let w=e("div","",b);btn("PC幅",()=>w.className="",q);btn("携帯390 px相当",()=>w.className="narrow",q);
+ for(const x of [d.refs[0],d.refs[3]]){const a=article(x.name,x.status,w);e("pre","HEAD "+x.head+"\nTree "+x.tree+"\n"+x.note,a);link("GitHub固定記録",x.url,a)}
+ e("p",d.compare,b);
+}
+function storage(){const a=article("保存の6層","合成対照・実製品やSafariデータは使用しない"),z=e("div","",a);
+ if(!lab){e("p","模型が利用できません。",a);return}
+ const cases=lab.cases.map(c=>[c.id,c.label||c.title||c.id]);const c=select("観測する対照",cases,draw,a);a.append(z);
+ function draw(id){demoCase=id;z.replaceChildren();const f=lab.get(id),g=e("div","",z);g.className="grid";
+ for(const [k,v] of Object.entries(f.verdicts)){const p=e("div","",g);p.className="layer";e("strong",(lab.labels[k]||k)+"： "+v.status,p);e("p",v.reason,p)}
+ } if(demoCase&&cases.some(([id])=>id===demoCase))c.value=demoCase;draw(c.value||cases[0][0]);
+}
+function faults(){const a=article("故障対照","合成対照の予期値｜実環境の故障診断ではない");
+ for(const [n,label] of d.faultNotes){const s=e("details","",a);e("summary",n,s);e("p",label,s)}
+ btn("6層の判定を比べる",()=>show(1),a)
+}
+let testAnswers={};
+function iphone(){const a=article("iPhone Safari R1〜R10","今回の実機結果 NOT_TESTED");
+ e("p","旧版と同じサイトは使いません。専用証明書・管理対象LAN・固定 #152 と承認票を確認してから起動。家庭外へ公開しないでください。",a);
+ e("p","下の選択は端末の実測記録用の下書きです。既報結果や正式合格に反映されません。",a);
+ for(const x of d.r1){const t=select(x.id+"　"+x.label,[["NOT_TESTED","NOT_TESTED"],["PASS","PASS（手動記録）"],["FAIL","FAIL（手動記録）"],["BLOCKED","BLOCKED"]],v=>testAnswers[x.id]=v,a);t.value=testAnswers[x.id]||"NOT_TESTED"}
+ btn("研究試験票をJSONに書き出す",()=>{const h=document.createElement("a");const u=URL.createObjectURL(new Blob([JSON.stringify({schema:"cal-babo-iphone-draft-v1",variant:d.refs[3].head,tree:d.refs[3].tree,authority:"owner manual draft, not verified",tests:d.r1.map(x=>({id:x.id,result:testAnswers[x.id]||"NOT_TESTED"}))},null,2)],{type:"application/json"}));h.href=u;h.download="Calculator-Memo-iPhone-Test-Card-draft.json";h.click();setTimeout(()=>URL.revokeObjectURL(u),1000);notice.textContent="保存された試験票を別途、実行版と照合してください。"},a)
+}
+function evidence(){const a=article("品質・証拠","正式CIは固定版ごとの既報結果");for(const x of d.refs.slice(1)){const p=e("details","",a);e("summary",x.name+" · "+x.status,p);e("pre",x.head+"\n"+x.tree+"\n"+x.note,p);link("固定PR",x.url,p)}
+ e("p",d.evidence,a);e("p","本人用ZIPの内部台帳を参照。保存先URLや認証情報はGitHubへ載せません。",a)
+}
+function route(){const a=article("公開管理","main・試験版・本番公開を別判定");for(const x of d.route){const p=e("details","",a);e("summary",x[0],p);e("p",x[1],p)}
+ const q=e("div","",a);const s=select("隔離した公開モデルの対照",d.routeCases.map((x,i)=>[i,x[0]]),i=>q.textContent=d.routeCases[i][1],a);q.textContent=d.routeCases[0][1];a.append(q);e("p","ここから設定変更・本番公開はできません。",a);
+}
+function math(){const a=article("数学・計算機能","固定計算器オフライン比較｜保存は合成モデル");const z=e("div","",a);const q=select("式の対照",d.math.map((x,i)=>[i,x.formula]),draw,a);a.append(z);
+ function draw(i){z.replaceChildren();const x=d.math[i];e("pre","入力: "+x.formula+"\n期待: "+x.expected+"\nmain固定の実測: "+x.main+"\n#152固定の実測: "+x.candidate+"\n合成保存票: "+x.record,z)}draw(0)
+}
+const cases=[["製品比較",fixed],["保存技術",storage],["故障対照",faults],["iPhone試験",iphone],["品質と証拠",evidence],["公開管理",route],["数学・計算",math]];
+function show(i){panel.replaceChildren();notice.textContent="";for(let j=0;j<tabs.children.length;j++)tabs.children[j].setAttribute("aria-pressed",String(j===i));cases[i][1]()}
+for(let i=0;i<cases.length;i++)btn(cases[i][0],()=>show(i),tabs);
+show(1);
+</script></html>

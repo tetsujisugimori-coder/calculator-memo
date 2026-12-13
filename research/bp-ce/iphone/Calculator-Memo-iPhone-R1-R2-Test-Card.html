@@ -1,0 +1,24 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculator Memo | iPhone R1・R2 確認票</title>
+<style>body{box-sizing:border-box;margin:auto;max-width:54rem;padding:1rem;background:#eef2f6;color:#172c3d;font:17px/1.6 system-ui,sans-serif}header,section{padding:1rem;margin:.7rem 0;background:white;border-radius:.7rem;border:1px solid #9ab0c4}h1,h2{margin:.1rem 0}label{display:block;margin:.65rem 0}input,select,button{font:inherit;padding:.35rem;max-width:100%;box-sizing:border-box}input{width:100%}input[type=checkbox]{width:auto}button{background:#164773;color:white;border:0;border-radius:.4rem;min-height:2.6rem}code{overflow-wrap:anywhere}small{display:block}.hold{border-left:6px solid #ac5b14}.sheet{max-width:100%;overflow-wrap:anywhere}select{display:block}#gate[hidden]{display:none}</style>
+<body><header><h1>iPhone R1・R2 確認票</h1><p><strong>NOT_TESTED</strong> ／ このHTMLは記録票です。製品の操作も配信も行いません。</p><p>製品用の隔離オリジンと固定版が確認できなければここで停止。旧 #152 の合成ポータルだけを見て、以下を合格にしないでください。</p></header>
+<main>
+<section class="hold"><h2>開始前</h2><ol><li>本人限定の専用HTTPS。通常Safariを使用。証明書の警告がないこと。</li><li>起動票・画面の固定HEAD/tree・現用版と異なるオリジンを照合。合成データ限定。</li><li>端末情報・日時だけを控える。URL、IP、パスワード、チャレンジ、原稿名など秘密は記入しない。</li></ol><label>機種・iOS・Safariの版（未確認は「不明」） <input id="device" autocomplete="off" maxlength="100" placeholder="未記録"></label><label>製品用の固定HEAD（40桁） <input id="head" autocomplete="off" maxlength="40" placeholder="未記録"></label><label>製品用の固定tree（40桁） <input id="tree" autocomplete="off" maxlength="40" placeholder="未記録"></label><label><input type="checkbox" id="ready"> 実製品候補の隔離・正常な証明書・固定版を確認した（自己申告）</label></section>
+<section><h2>R1：通常Safariで基本動作</h2><p>縦画面で見切れやボタン欠損なし。通常Safariで数値を入力し、表示結果を観察します。</p><ul><li>7＋5 → 12</li><li>9−2 → 7</li><li>3×4 → 12</li><li>8÷4 → 2</li></ul><label>R1判定 <select id="r1"><option>NOT_TESTED</option><option>PASS</option><option>FAIL</option><option>UNKNOWN</option></select></label></section>
+<section><h2>R2：保存と読戻し</h2><ol><li>新規合成メモ「R2合成：7＋5」を作り、式・結果12・計算履歴を保存する。画面の保存状態と世代を控える。</li><li>ページを再読込み。同メモ、式、結果、履歴、保存世代と表示を確認。保存成功表示だけで合格にしない。</li><li>世代の確認経路がない場合はUNKNOWN。欠損・不一致を確認した場合はFAIL。実利用データへ触れない。</li></ol><label>保存世代（試験値のみ） <input id="generation" autocomplete="off" maxlength="60" placeholder="未確認"></label><label>R2判定 <select id="r2"><option>NOT_TESTED</option><option>PASS</option><option>FAIL</option><option>UNKNOWN</option></select></label></section>
+<section><h2>終了と原票</h2><p>配信者は起動コンソールをCtrl+C。PCで同じアドレスを検査し、iPhoneは再読込み不能を確認。原票は本人専用領域へ。R3〜R10は次の研究に残します。</p><button id="out" type="button">自己申告のJSONを書き出す</button><p role="status" id="status"></p><noscript><p>添付プレビューなどで操作ができない場合は、票を読み取って個別に記録してください。JavaScript実行は必須ではありません。</p></noscript></section>
+</main>
+<script>
+const q = id => document.getElementById(id);
+q('out').onclick = () => {
+ const get = id => q(id).value.trim();
+ const targetHead = '9b83e54c7c1096d6cf64d592e940e044aef60a76';
+ const targetTree = '2017d75f9ff391929f90145282801d2245fbd00a';
+ const pass = get('r1') === 'PASS' || get('r2') === 'PASS';
+ if(pass && (!q('ready').checked || get('head').toLowerCase() !== targetHead || get('tree').toLowerCase() !== targetTree || !get('device') || (get('r2') === 'PASS' && !get('generation')))){q('status').textContent='PASS原票には固定 #152 のHEADとtreeの完全一致、接続と端末の申告、R2保存世代が必要です。';return;}
+ const raw={schema:'calculator-memo-product-r1-r2-owner-observation/1',captureScope:'Manual self-report only; not independent certification',originAndCertificateSelfReported:q('ready').checked,head:get('head')||null,tree:get('tree')||null,device:get('device')||null,utc:new Date().toISOString(),r1:get('r1'),r2:get('r2'),generation:get('generation')||null};
+ const blob = URL.createObjectURL(new Blob([JSON.stringify(raw,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=blob;a.download='Calculator-Memo-R1-R2-Owner-Observation.json';a.click();setTimeout(()=>URL.revokeObjectURL(blob),10000);
+ q('status').textContent='自己申告原票を生成しました。独立照合済みの判定ではありません。';
+};
+</script></body></html>
