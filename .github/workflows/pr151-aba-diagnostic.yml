@@ -1,0 +1,75 @@
+name: PR151 isolated WebKit ABA observation
+on:
+  push:
+    branches: [diagnostic-pr151-webkit-aba-20261220]
+    paths:
+      - .github/workflows/pr151-aba-diagnostic.yml
+      - e2e/diagnostic-pr151-aba.mjs
+permissions:
+  contents: read
+jobs:
+  isolated-observation:
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/diagnostic-pr151-webkit-aba-20261220'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+    steps:
+      - name: Checkout diagnostic branch commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Confirm isolated two-file delta and checkout
+        run: |
+          test "$(git rev-parse HEAD^)" = 604fc8157b3eb5c976bd0a2b2503a559d3cfafe5
+          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' .github/workflows/pr151-aba-diagnostic.yml e2e/diagnostic-pr151-aba.mjs)"
+          export EXPECTED_SHA="$GITHUB_SHA"
+          bash e2e/record-ci-execution.sh checkout
+      - name: Pinned Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22.13.0
+          package-manager-cache: false
+      - name: Locked dependencies and browser setup
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix e2e --ignore-scripts
+          node e2e/run-stage.mjs diagnostic-apt sudo --preserve-env=GITHUB_ACTIONS "$(command -v node)" e2e/configure-ci-apt.mjs
+          node e2e/run-stage.mjs diagnostic-install timeout --signal=TERM --kill-after=10s 280s node e2e/node_modules/playwright/cli.js install --with-deps chromium webkit
+      - name: Capture before tests
+        run: |
+          export EXPECTED_SHA="$GITHUB_SHA"
+          bash e2e/record-ci-execution.sh before-tests
+      - name: Unchanged formal browser oracle and independent observation
+        run: |
+          export EXPECTED_SHA="$GITHUB_SHA"
+          mkdir -p gui-evidence
+          set +e
+          node e2e/run-stage.mjs diagnostic-original timeout --signal=TERM --kill-after=10s 300s node e2e/storage-architecture-browser.mjs
+          original=$?
+          timeout --signal=TERM --kill-after=10s 300s node e2e/diagnostic-pr151-aba.mjs gui-evidence/pr151-aba-observation.json
+          diagnostic=$?
+          printf '{"originalExit":%s,"diagnosticExit":%s,"run":"%s","attempt":"%s"}\n' "$original" "$diagnostic" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > gui-evidence/pr151-aba-exits.json
+          set -e
+          test "$original" -eq 0 && test "$diagnostic" -eq 0 && node --input-type=module -e 'import fs from "node:fs"; const x=JSON.parse(fs.readFileSync("gui-evidence/pr151-aba-observation.json")); if(x.results.length!==80||x.results.some(r=>r.originalOracle!=="PASS"||r.error)) process.exit(1)'
+      - name: Capture after tests
+        if: always()
+        run: |
+          export EXPECTED_SHA="$GITHUB_SHA"
+          bash e2e/record-ci-execution.sh after-tests
+      - name: Evidence inventory
+        if: always()
+        run: |
+          mkdir -p gui-evidence
+          node e2e/evidence-inventory.mjs
+      - name: Upload raw diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr151-aba-diagnostic-${{ github.sha }}-${{ github.run_attempt }}
+          path: gui-evidence/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
