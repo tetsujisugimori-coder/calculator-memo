@@ -35,6 +35,7 @@ export function validateArchitectureEvidence(e, sha) {
   if (e?.executionAllowed !== false || e?.HOLD !== true) errors.push('safety boundary');
   if (e?.results?.length !== 2) errors.push('engine count');
   if (e?.visibilitySchema !== 1) errors.push('visibility schema missing');
+  const seenContexts = new Map();
   for (const engine of ['chromium', 'webkit']) {
     const rows = e?.results?.filter(r => r.engine === engine) || [];
     if (rows.length !== 1) { errors.push(engine + ' missing/duplicate'); continue; }
@@ -49,6 +50,13 @@ export function validateArchitectureEvidence(e, sha) {
     }
     if (r.visibilityExecutionError || r.visibilityErrors !== undefined) errors.push(engine + ' visibility execution/errors');
     errors.push(...validateVisibilityProbes(r.visibilityProbes).map(x => engine + ' visibility ' + x));
+    if (Array.isArray(r.visibilityProbes)) for (const probe of r.visibilityProbes) {
+      const id = probe?.contextId;
+      if (typeof id !== 'string') continue; // shape validation above
+      if (seenContexts.has(id) && seenContexts.get(id) !== engine)
+        errors.push(engine + ' visibility context identity reused across engines');
+      else seenContexts.set(id, engine);
+    }
 
     if (JSON.stringify(r.cases?.map(c => c.name)) !== JSON.stringify(CASES)
       || r.cases?.some(c => c.status !== 'PASS' || c.observation === undefined)) errors.push(engine + ' incomplete cases');

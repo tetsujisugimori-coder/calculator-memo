@@ -6,9 +6,9 @@ const immediate = name => {
   const expected = name === PROBE_CASES[0] ? 'B' : 'A';
   return { name, expected, actual: expected, status: 'PASS', elapsedMs: 1 };
 };
-function visibilityFixture() {
+function visibilityFixture(engine) {
   return PROBE_CASES.flatMap(name => Array.from({ length: PROBE_REPEATS }, (_, iteration) => ({
-    name, iteration, contextId: `00000000-0000-4000-8000-00000000000${PROBE_CASES.indexOf(name)*PROBE_REPEATS+iteration}`, pageerrors: [],
+    name, iteration, contextId: `00000000-0000-4000-8000-0000000000${(PROBE_CASES.indexOf(name)*PROBE_REPEATS+iteration+(engine === 'webkit' ? 6 : 0)).toString(16).padStart(2,'0')}`, pageerrors: [],
     ...(name === PROBE_CASES[1] ? { precursor: immediate(PROBE_CASES[0]) } : {}),
     observation: { immediate: immediate(name),
       samples: SAMPLE_OFFSETS_MS.map(targetMs => ({ targetMs, elapsedMs: targetMs+2, receiver: immediate(name).expected, writer: immediate(name).expected })),
@@ -37,6 +37,6 @@ export function fixture() {
   return structuredClone({ provenance: { sha: FIXED_SHA, tree: 'b'.repeat(40), sourceSha256: 'c'.repeat(64), dirty: false,
     node: 'v22.13.0', platform: 'linux', run: 'fixture', attempt: '1' }, visibilitySchema: 1, executionAllowed: false, HOLD: true,
     results: ['chromium', 'webkit'].map(engine => ({ engine, version: 'pinned', status: 'PASS', pageerrors: [],
-      immediateChecks: PROBE_CASES.map(immediate), visibilityProbes: visibilityFixture(),
+      immediateChecks: PROBE_CASES.map(immediate), visibilityProbes: visibilityFixture(engine),
       cases: CASES.map((name, i) => ({ name, status: 'PASS', observation: observations[i] })) })) });
 }

@@ -1,5 +1,10 @@
 # Calculator Memo 開発履歴・設計判断
 
+## 2026-12-20 (JST): #151 異なるブラウザー間のcontext識別子重複の拒否
+- 先行固定HEAD 6ce7152ac6944b037e0fe712136d4523a9b20b65 の14成功・対象外1 SKIP、既存FAIL、および原ZIP27本の同実行者による認定Drive直接再取得照合を旧版実績として保持。別担当原証拠独立読戻しは未完了。
+- [独立技術審査](https://github.com/tetsujisugimori-coder/calculator-memo/pull/151#pullrequestreview-6427066454) で、正式原票コピーのWebKit context IDをChromium側と同一にした反例が誤受理された。実原票12 IDは全て一意。全engine共通の識別子登録を追加し、正例fixtureをengine別に一意化、同一反例の契約試験を追加。既存即時oracle、製品・ブラウザー実行コード・CI定義は変更なし。
+- Work Cloud隔離環境・Node v24.24.0。旧正常原票を受理、同一変異を拒否、architecture＋device契約92/92。これは局所合成試験。所有者は追加正式CI1便を承認。正式CI結果・原証拠・独立受入はPR Checksと受領票で確定する。無根拠rerun、main直変更、原FAIL消去禁止。#152は#151正式統合後に再固定。Stage 3B HOLD、実データ書込み・本番公開禁止を維持。
+
 ## 2026-12-20 (JST): #151 即時読取りと有限反映観測の分離
 - 正式第2便 [run 50544850740](https://github.com/tetsujisugimori-coder/calculator-memo/actions/runs/50544850740) のWebKit ABA即時比較FAILを保持。独立診断 [run 50547349366](https://github.com/tetsujisugimori-coder/calculator-memo/actions/runs/50547349366) はABA即時80/80、後続480/480一致、前段A→BはWebKit旧値1/40。元FAILの原因はUNKNOWNであり、通知欠落や実データ消失とは断定しない。
 - 既存15ケース・即時B/A期待値を保持。即時の実値、期待値、判定を分離記録。元のFAIL時だけ同じcontextの後続読取りを行い、収束しても元FAILを維持。従来成功経路に追加sleep・ブラウザー読取りなし（ホスト側記録・処理順差はあり）。旧結果を追加試験前に別原票保存。

@@ -45,6 +45,7 @@ for (const [name, change] of Object.entries({
   'visibility observation unsafe write flag': e => e.results[1].visibilityProbes[0].observation.executionAllowed = true,
   'visibility failure receipt cannot be attached to success': e => e.results[1].failureReflection = e.results[1].visibilityProbes[0].observation,
   'visibility probe duplicate context': e => e.results[1].visibilityProbes[1].contextId = e.results[1].visibilityProbes[0].contextId,
+  'visibility cross-engine duplicate context': e => e.results[1].visibilityProbes[0].contextId = e.results[0].visibilityProbes[0].contextId,
   'visibility probe missing context': e => delete e.results[1].visibilityProbes[0].contextId,
   'visibility probe empty execution error': e => e.results[1].visibilityProbes[0].error = '',
   'visibility probe page errors': e => e.results[1].visibilityProbes[0].pageerrors.push('page error'),
