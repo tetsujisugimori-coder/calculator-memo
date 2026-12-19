@@ -12,7 +12,7 @@ const target = 'e2e/fixtures/storage-idb.ts';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const hash = x => createHash('sha256').update(x).digest('hex');
 const stamp = process.env.INDEPENDENT_REVIEW_LABEL || 'review-' + randomUUID();
-const out = `docs/maintenance/storage-idb-stage3b4/independent/${stamp}`;
+const out = process.env.INDEPENDENT_REVIEW_OUT || `docs/maintenance/storage-idb-stage3b4/independent/${stamp}`;
 await mkdir(out, { recursive: true });
 const evidence = { reviewer: 'separate-agent-independent_review', sha: git('rev-parse','HEAD'), tree: git('rev-parse','HEAD^{tree}'), dirty: !!git('status','--porcelain'), sourceSha256: hash(await readFile(target)), results: [] };
 const output = await build({ configFile:false, logLevel:'error', build:{ write:false, minify:false, lib:{entry:target, formats:['es']}, rolldownOptions:{output:{codeSplitting:false}} } });
