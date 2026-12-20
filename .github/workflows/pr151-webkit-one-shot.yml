@@ -1,0 +1,76 @@
+name: PR151 WebKit isolated diagnostic (one shot; not formal CI)
+on:
+  push:
+    branches:
+      - diag/pr151-webkit-20261220
+permissions:
+  contents: read
+concurrency:
+  group: pr151-webkit-20261220
+  cancel-in-progress: false
+jobs:
+  diagnostic:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/diag/pr151-webkit-20261220' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EXPECTED_SHA: ${{ github.sha }}
+      CI: 'true'
+    steps:
+      - name: Checkout exact isolated push
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Record exact checkout
+        run: bash e2e/record-ci-execution.sh checkout
+      - name: Pinned Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22.13.0
+          package-manager-cache: false
+      - name: Locked dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix e2e --ignore-scripts
+      - name: Record checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
+      - name: Syntax and unchanged contract
+        run: |
+          node --check e2e/storage-visibility-authority-browser.mjs
+          node --test e2e/storage-architecture-contract.node-test.mjs
+      - name: Fixed browser setup
+        timeout-minutes: 5
+        run: |
+          node e2e/run-stage.mjs storage-architecture-apt sudo --preserve-env=GITHUB_ACTIONS "$(command -v node)" e2e/configure-ci-apt.mjs
+          node e2e/run-stage.mjs storage-architecture-install timeout --signal=TERM --kill-after=10s 280s node e2e/node_modules/playwright/cli.js install --with-deps chromium webkit
+      - name: Original baseline and separate authority diagnostic
+        id: diagnostic
+        run: |
+          mkdir -p gui-evidence
+          set +e
+          node e2e/run-stage.mjs pr151-original-baseline timeout --signal=TERM --kill-after=10s 240s node e2e/storage-architecture-browser.mjs
+          baseline=$?
+          node e2e/run-stage.mjs pr151-separate-authority timeout --signal=TERM --kill-after=10s 180s node e2e/storage-visibility-authority-browser.mjs
+          authority=$?
+          set -e
+          printf '{"baselineExit":%s,"authorityExit":%s,"scope":"diagnostic only; original failure stays"}\n' "$baseline" "$authority" > gui-evidence/pr151-diagnostic-exits.json
+          printf 'baseline=%s authority=%s\n' "$baseline" "$authority"
+          test "$baseline" -eq 0 && test "$authority" -eq 0
+      - name: Record checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
+      - name: Inventory evidence (including failure)
+        if: always()
+        run: |
+          mkdir -p gui-evidence
+          node e2e/evidence-inventory.mjs
+      - name: Upload isolated diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr151-webkit-one-shot-${{ github.sha }}-${{ github.run_attempt }}
+          path: gui-evidence/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
