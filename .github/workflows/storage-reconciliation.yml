@@ -22,6 +22,8 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Capture checkout and executed workflow
+        run: bash e2e/record-ci-execution.sh checkout
       - name: Pinned Node
         id: node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -33,6 +35,8 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm ci --prefix e2e --ignore-scripts
+      - name: Capture checkout before tests
+        run: bash e2e/record-ci-execution.sh before-tests
       - name: Existing writer boundary and negative controls
         id: boundary
         run: |
@@ -64,6 +68,9 @@ jobs:
         id: independent_acceptance
         timeout-minutes: 6
         run: node e2e/run-stage.mjs reconciliation-independent-browser timeout --signal=TERM --kill-after=10s 330s node docs/maintenance/storage-reconciliation-stage3b6/independent/browser-controls.mjs
+      - name: Capture checkout after tests
+        if: always()
+        run: bash e2e/record-ci-execution.sh after-tests
       - name: Preserve failures and outcomes
         if: always()
         env:

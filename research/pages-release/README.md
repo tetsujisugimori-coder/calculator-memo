@@ -1,5 +1,7 @@
 # Calculator Memo Pages公開分離の試作
 
+> **2026-12-20 JST・正式受入範囲**：以下は旧固定mainに対する履歴資料・合成対照です。#147未統合や当時のActions／Pages設定を前提とする記述は現用手順ではありません。研究YAMLを登録・起動せず、公開停止を維持します。受入対象は研究資料と隔離試験で、設定変更・再公開・HOLD解除を含みません。
+
 固定main `31e667e891e98b699372ef8b6ee39811d60f0644`。本資料のYAMLは研究ディレクトリーに置くためGitHub Actionsには登録されない。中央の設計・承認台帳・故障判定は[Actions Reliability Lab Issue #13 / Draft #16](https://github.com/tetsujisugimori-coder/github-actions-reliability-lab/issues/13)を使用する。
 
 ## 現行経路

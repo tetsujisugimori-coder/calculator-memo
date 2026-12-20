@@ -168,7 +168,7 @@ export async function auditFormalArtifacts(root, officialFile, expected) {
 }
 
 async function main() {
-  const out = 'formal-independent-audit'; await mkdir(out, { recursive: true });
+  const out = process.env.FORMAL_AUDIT_OUT || 'formal-independent-audit'; await mkdir(out, { recursive: true });
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
   let result;
   try {

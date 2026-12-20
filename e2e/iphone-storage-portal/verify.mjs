@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const output = resolve(process.argv[2] || '/tmp/calculator-memo-iphone-portal');
+const port = '4313';
+const origin = 'http://127.0.0.1:' + port;
+const journalKey = 'calculator-memo:iphone-storage-portal:v2:trial';
+const worktree = spawn(process.execPath, [fileURLToPath(new URL('./server.mjs', import.meta.url)), port]);
+worktree.stderr.pipe(process.stderr);
+let browser;
+try {
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Preview server startup timed out')), 8000);
+    worktree.once('exit', code => { clearTimeout(timeout); reject(new Error('Preview server exited ' + code)); });
+    worktree.stdout.once('data', () => { clearTimeout(timeout); resolve(); });
+  });
+  const manifest = await (await fetch(origin + '/manifest.json')).json();
+  assert.equal(manifest.worktreeMatchesHead, true);
+  for (const [name, expected] of Object.entries(manifest.files)) {
+    const response = await fetch(origin + '/' + name);
+    assert.equal(response.status, 200);
+    assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), expected);
+  }
+  assert.equal((await fetch(origin + '/../../package.json')).status, 404);
+  assert.equal((await fetch(origin, { method: 'POST' })).status, 404);
+  await mkdir(output, { recursive: true });
+  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
+  const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await desktop.goto(origin);
+  await desktop.getByRole('button', { name: '試行を開始' }).waitFor();
+  await desktop.waitForFunction(() => !document.querySelector('#advance').disabled);
+  await desktop.screenshot({ path: resolve(output, 'iphone-portal-pc.png'), fullPage: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const click = async (target, name) => target.getByRole('button', { name, exact: true }).tap();
+  await page.goto(origin);
+  const visible = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  assert.equal(visible, true);
+  await click(page, '試行を開始');
+  await click(page, '合成データを生成');
+  await click(page, '中断');
+  await click(page, '試行を再開');
+  await click(page, '保存して比較');
+  await Promise.all([page.waitForNavigation(), click(page, 'ページを再読み込み')]);
+  await click(page, '再読み込み後を比較');
+  await page.getByRole('heading', { name: /Safari再起動後の比較/ }).waitFor();
+  const beforeClose = await page.locator('#boot').textContent();
+  assert.equal(await page.locator('#advance').isDisabled(), true);
+  await page.close();
+  const reopened = await context.newPage();
+  reopened.on('pageerror', error => errors.push(error.message));
+  await reopened.goto(origin);
+  await reopened.locator('#restart').check();
+  const newBoot = await reopened.locator('#boot').textContent();
+  assert.notEqual(newBoot, beforeClose);
+  await click(reopened, '再起動後を比較');
+  await click(reopened, '原票出力を記録');
+  await reopened.waitForFunction(() => localStorage.getItem('calculator-memo:iphone-storage-portal:v2:trial').includes('"observationComplete":true'));
+  const nextDownload = reopened.waitForEvent('download');
+  await click(reopened, '試行原票を保存');
+  const download = await nextDownload;
+  const record = JSON.parse(await readFile(await download.path(), 'utf8'));
+  assert.equal(record.physicalSafari, 'NOT_TESTED');
+  assert.equal(record.writeAllowed, false);
+  assert.equal(record.executionAllowed, false);
+  assert.equal(record.trial.observationComplete, true);
+  assert.equal(record.trial.events.filter(e => e.kind.endsWith('readback') && e.match).length, 3);
+  assert.equal(new Set(record.trial.events.filter(e => e.kind.endsWith('readback')).map(e => e.bootId)).size, 3);
+  assert.equal(record.trial.events.filter(e => e.kind === 'write-transaction-complete').length, 1);
+  assert.equal(record.trial.events.find(e => e.kind === 'operator-restart-attestation').scope, 'self-reported');
+  assert.equal(record.trial.manifest.head, manifest.head);
+  await reopened.screenshot({ path: resolve(output, 'iphone-portal-mobile390.png'), fullPage: true });
+  await reopened.evaluate(key => {
+    const state = JSON.parse(localStorage.getItem(key));
+    state.inflight = true;
+    localStorage.setItem(key, JSON.stringify(state));
+  }, journalKey);
+  await reopened.reload();
+  await reopened.waitForFunction(() => document.querySelector('#result').textContent.includes('UNKNOWN'));
+  assert.equal(await reopened.locator('#advance').isDisabled(), true);
+  assert.equal(await reopened.locator('#export').isEnabled(), true);
+  await reopened.evaluate(key => {
+    const state = JSON.parse(localStorage.getItem(key));
+    state.manifest.head = '0'.repeat(40);
+    localStorage.setItem(key, JSON.stringify(state));
+  }, journalKey);
+  await reopened.reload();
+  await reopened.waitForFunction(() => document.querySelector('#notice').textContent.includes('試行・版'));
+  assert.equal(await reopened.locator('#advance').isDisabled(), true);
+  assert.deepEqual(errors, []);
+  process.stdout.write(JSON.stringify({ browser: await browser.version(), head: manifest.head, tree: manifest.tree, buildDigest: manifest.buildDigest, desktopWidth: 1280, touchWidth: 390, acceptedSyntheticCaptures: 1, stoppedFaultControls: 2, physicalSafari: 'NOT_TESTED', output }, null, 2) + '\n');
+} finally {
+  await browser?.close();
+  worktree.kill();
+}

@@ -4,6 +4,7 @@ import { syntheticObservation } from './storage-recovery-races';
 
 type Config = { namespace:string; pageId:string; caseName:string; mutant:string };
 type Message = { id:string; sender:string; boot:string; generation:number; kind:string };
+type PostedMessage = Message & { sendSequence:number };
 export function startMultitab(config:Config, sink:(event:unknown)=>Promise<void>) {
   if (!/^stage3b10-test-[a-f0-9-]+$/.test(config.namespace)) throw Error('synthetic-namespace-required');
   const boot=crypto.randomUUID(), dbName=config.namespace, lockName=dbName+'-lock';
@@ -11,7 +12,7 @@ export function startMultitab(config:Config, sink:(event:unknown)=>Promise<void>
   let failRead=false, cache:Observation|null=null, reviewing=false, pauseNext=false;
   let releaseRead:(()=>void)|null=null, releaseLock:(()=>void)|null=null;
   let pending:Promise<unknown>|null=null, queue=Promise.resolve();
-  const messages:Message[]=[], received:Message[]=[];
+  const messages:Message[]=[], received:PostedMessage[]=[];
   const lifecycle=createDecisionLifecycle(read);
   const view=()=>{const v=lifecycle.view();return {id:v.id,status:v.status,reusable:v.reusable,checking:v.checking,fingerprint:v.fingerprint,HOLD:v.HOLD,executionAllowed:v.executionAllowed,writeAllowed:v.writeAllowed,authority:'NOT_ESTABLISHED',reasons:v.reasons};};
   function record(kind:string, detail:Record<string,unknown>={}) {
@@ -38,17 +39,27 @@ export function startMultitab(config:Config, sink:(event:unknown)=>Promise<void>
   }
   function connect(){
     channel?.close();channel=new BroadcastChannel(dbName+'-channel');
-    channel.onmessage=e=>{const m=e.data as Message;received.push(m);
-      lifecycle.notifyChange(m.kind==='change'?'relevant':'unknown');record('receive',{messageId:m.id,sender:m.sender,senderBoot:m.boot,messageKind:m.kind,messageGeneration:m.generation});};
+    channel.onmessage=e=>{const m=e.data as PostedMessage;received.push(m);
+      lifecycle.notifyChange(m.kind==='change'?'relevant':'unknown');record('receive',{messageId:m.id,sender:m.sender,senderBoot:m.boot,sendSequence:m.sendSequence,messageKind:m.kind,messageGeneration:m.generation});};
     channel.onmessageerror=()=>{lifecycle.notifyChange('unknown');record('communication-error');};
     record('connected');
   }
   async function send(kind='change',reuseId?:string){
     const m:Message=reuseId?messages.find(m=>m.id===reuseId)!:{id:`${boot}:${messages.length+1}`,sender:config.pageId,boot,generation:generation??0,kind};
     if(!m)throw Error('message-not-prepared');if(!reuseId)messages.push(m);
-    record('send',{messageId:m.id,messageKind:m.kind,messageGeneration:m.generation});
-    try{if(config.mutant!=='disable-communication'){if(!channel)throw Error('channel-disconnected');channel.postMessage(m);}}
-    catch{lifecycle.notifyChange('unknown');record('communication-error',{messageId:m.id});}
+    const sendSequence=sequence+1;
+    let posted=false, failed=false;
+    try {
+      if(config.mutant!=='disable-communication'){
+        if(!channel)throw Error('channel-disconnected');
+        channel.postMessage({...m,sendSequence});
+        posted=true;
+      }
+    } catch {
+      failed=true;
+    }
+    record('send',{messageId:m.id,messageKind:m.kind,messageGeneration:m.generation,posted});
+    if(failed){lifecycle.notifyChange('unknown');record('communication-error',{messageId:m.id});}
     await queue;return m.id;
   }
   const api={
@@ -71,7 +82,7 @@ export function startMultitab(config:Config, sink:(event:unknown)=>Promise<void>
     async resume(){if(!releaseRead)throw Error('no-paused-read');releaseRead();releaseRead=null;const r=await pending;pending=null;return r;},
     async holdLock(){void navigator.locks.request(lockName,async()=>{record('lock-held');await queue;await new Promise<void>(r=>{releaseLock=r;});record('lock-released');});},
     async releaseLock(){if(!releaseLock)throw Error('lock-not-held');releaseLock();releaseLock=null;await queue;},
-    async flush(){await queue;},
+    async flush(){const through=sequence;await queue;return {boot,through};},
   };
   connect();record('boot');return api;
 }
