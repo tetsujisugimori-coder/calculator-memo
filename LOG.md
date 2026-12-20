@@ -1,5 +1,33 @@
 # Calculator Memo 開発履歴・設計判断
 
+## 2026-12-20 (JST): #151 異なるブラウザー間のcontext識別子重複の拒否
+- 先行固定HEAD 6ce7152ac6944b037e0fe712136d4523a9b20b65 の14成功・対象外1 SKIP、既存FAIL、および原ZIP27本の同実行者による認定Drive直接再取得照合を旧版実績として保持。別担当原証拠独立読戻しは未完了。
+- [独立技術審査](https://github.com/tetsujisugimori-coder/calculator-memo/pull/151#pullrequestreview-6427066454) で、正式原票コピーのWebKit context IDをChromium側と同一にした反例が誤受理された。実原票12 IDは全て一意。全engine共通の識別子登録を追加し、正例fixtureをengine別に一意化、同一反例の契約試験を追加。既存即時oracle、製品・ブラウザー実行コード・CI定義は変更なし。
+- Work Cloud隔離環境・Node v24.24.0。旧正常原票を受理、同一変異を拒否、architecture＋device契約92/92。これは局所合成試験。所有者は追加正式CI1便を承認。正式CI結果・原証拠・独立受入はPR Checksと受領票で確定する。無根拠rerun、main直変更、原FAIL消去禁止。#152は#151正式統合後に再固定。Stage 3B HOLD、実データ書込み・本番公開禁止を維持。
+
+## 2026-12-20 (JST): #151 即時読取りと有限反映観測の分離
+- 正式第2便 [run 50544850740](https://github.com/tetsujisugimori-coder/calculator-memo/actions/runs/50544850740) のWebKit ABA即時比較FAILを保持。独立診断 [run 50547349366](https://github.com/tetsujisugimori-coder/calculator-memo/actions/runs/50547349366) はABA即時80/80、後続480/480一致、前段A→BはWebKit旧値1/40。元FAILの原因はUNKNOWNであり、通知欠落や実データ消失とは断定しない。
+- 既存15ケース・即時B/A期待値を保持。即時の実値、期待値、判定を分離記録。元のFAIL時だけ同じcontextの後続読取りを行い、収束しても元FAILを維持。従来成功経路に追加sleep・ブラウザー読取りなし（ホスト側記録・処理順差はあり）。旧結果を追加試験前に別原票保存。
+- 追加観測は各ブラウザー・各ケース3回、新規contextで独立実行。即時原票を先に保存し、その後を基準に0/10/50/100/250ms目標の両タブ読取りを最大2秒で観測。全サンプル一致と即時PASSが必要。ABA前段の旧値、未完了、重複context識別子、ページエラーは拒否。識別子や内容整合は原票真正性の証明ではない。即時は書込み完了後の最初の読み取り順序を指し、固定時間以内を保証しない。全体CI timeout、ブラウザー終了・評価の中断等は未観測をPASSにしない。
+- Work Cloud隔離候補でNode v24.24.0の旧35＋新33契約試験68/68、構文と差分形式の検査PASS。ブラウザー実行は未実施。visibilitySchema 1は新原票専用、既存原票は当時の契約で評価。
+- 製品・CI定義は不変。#151正式CI・原証拠保全・独立最終受入を経てマージ判定。#152は#151統合後に再固定。Stage 3B HOLD、実データ書込み・本番公開禁止を維持。
+
+## 2026-12-20 (JST): #151 の #147 統合後候補
+- 変更内容: 最新main f9f820c3480bc5b43afa07cedf01d2c156fbcf19 と #151 73d2ddfd6cc841abbb3b5e328f742b591a5e1122 を通常の統合候補にまとめる。LOGの3競合は両工程記録を維持し、旧取得参照2箇所はmainの非公開管理表記を維持。製品やCI定義の変更はない。
+- 検証: Work Cloudの隔離環境、Node v24.24.0で合成CLI契約23/23成功。全体CI・正式GUIは最新候補のChecksで確認する。
+- 関連: PR #147、#151、#152、Issue #150・#148。Stage 3B HOLD、実データ書込み・本番公開禁止を維持。
+
+## 2026-12-09 (JST): Stage 3B-13A 独立審査と取引ID照合の修正
+- Work Cloudで独立審査担当が v1 の P2 反例を固定。配列になった取引IDで重複または書込ID再利用が誤受理された。UUID・SHA識別子に文字列型を要求し、同じ原票を独立担当が再実行して2件とも拒否を確認。
+- v1出力で合成契約と実機未試験を明示。実機原票の帰属・再利用防止・原データ照合は別契約として追跡する。
+- #148で追跡する継承済みの保全ページ参照2箇所を現行ファイルから整理。Git履歴・証拠保管・共有設定に変更なし。Refs #148、#150。
+
+## 2026-12-07 (JST): Stage 3B-13A 実機原票のオフライン受入（#150）
+- 変更内容・理由: Work Cloudで固定入力と原票を別々に検査するCLIと合成対照を追加。PR #147の取込み待ちの間に、試験用配布や端末を使わず検証できる範囲を整備した。
+- 検証: Node v24.22.3で原票契約とCLIの21試験を実行。正常、収集順逆転、欠落、採取未完了、トランザクション違い、再接続中の誤作成とUNKNOWNを区別。正式CI結果はDraft PRのChecksで確認する。
+- 正式CI初回: [run 47788645708 の単体ジョブ](https://github.com/tetsujisugimori-coder/calculator-memo/actions/runs/47788645708/job/146525085347)で、復旧コピー管理の読取り失敗対照が1件失敗。同じNode v22.13.0を使い、初回読取りがmock設定より先に終わる順序を基準mainの隔離worktreeで再現した。mockを描画前に設定して実呼出しも確認し、同じ順序対照、当該ファイル15件、原票契約21件が成功。製品と既存判定の期待値は変更していない。
+- 未解決事項: PR #147の取込み・統合後CI、実機ページ接続、試験用HTTPSオリジン・権限の確定、実機試験。Stage 3B HOLD、実データ書込み禁止。関連 [#150](https://github.com/tetsujisugimori-coder/calculator-memo/issues/150)。
+- 仕様と起動方法: [Stage 3B-13A](docs/maintenance/storage-device-stage3b13.md)。
 ## 2026-12-06 (JST): Stage 3B-12 の複数タブ原票と Actions 実行実体
 
 - 変更内容: 合成試験fixtureの送受信を送信元bootと送信試行のsequenceで照合。タブ内の連番、ランナーが確認した処理境界、記録先への到着順を区別する。終了時にbootごとの採取済み上限を照合する。PR試験ジョブでcheckout直後・試験前後のHEAD/tree/statusと、実行workflowのSHA・原バイトを取得する。
