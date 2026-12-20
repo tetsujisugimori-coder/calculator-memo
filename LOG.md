@@ -1,5 +1,10 @@
 # Calculator Memo 開発履歴・設計判断
 
+## 2026-12-20 (JST): #152 の #151 統合後候補
+- 変更内容: #151の通常マージ後 main b9ff025d6d8b64301d3cf83cd4ed1e264151e6ba と #152固定旧HEAD 9b83e54c7c1096d6cf64d592e940e044aef60a76 を統合。共通4ファイルのblob一致を確認し、ポータル6ファイルとLOG両記録のみを保持する。製品・CI定義・既存oracleの変更なし。
+- 検証範囲: Work Cloud/GitHub連携で3方向比較。旧正式CI14成功・対象外1 SKIPおよび旧原ZIP28本の保全は旧版実績として保持。新候補の正式CI・独立受入は未実施、PR Checksで確定する。
+- 関連: #151、#152、#150、WebKit Compatibility Lab #36。#151の旧WebKit FAILと根因UNKNOWNを保持し、Stage 3B HOLD、実データ書込み禁止、実機Safari及び実HTTPS配信未検証、本番公開禁止を維持する。
+
 ## 2026-12-20 (JST): #151 異なるブラウザー間のcontext識別子重複の拒否
 - 先行固定HEAD 6ce7152ac6944b037e0fe712136d4523a9b20b65 の14成功・対象外1 SKIP、既存FAIL、および原ZIP27本の同実行者による認定Drive直接再取得照合を旧版実績として保持。別担当原証拠独立読戻しは未完了。
 - [独立技術審査](https://github.com/tetsujisugimori-coder/calculator-memo/pull/151#pullrequestreview-6427066454) で、正式原票コピーのWebKit context IDをChromium側と同一にした反例が誤受理された。実原票12 IDは全て一意。全engine共通の識別子登録を追加し、正例fixtureをengine別に一意化、同一反例の契約試験を追加。既存即時oracle、製品・ブラウザー実行コード・CI定義は変更なし。
@@ -16,6 +21,15 @@
 - 変更内容: 最新main f9f820c3480bc5b43afa07cedf01d2c156fbcf19 と #151 73d2ddfd6cc841abbb3b5e328f742b591a5e1122 を通常の統合候補にまとめる。LOGの3競合は両工程記録を維持し、旧取得参照2箇所はmainの非公開管理表記を維持。製品やCI定義の変更はない。
 - 検証: Work Cloudの隔離環境、Node v24.24.0で合成CLI契約23/23成功。全体CI・正式GUIは最新候補のChecksで確認する。
 - 関連: PR #147、#151、#152、Issue #150・#148。Stage 3B HOLD、実データ書込み・本番公開禁止を維持。
+
+## 2026-12-11 (JST): Stage 3B-13 限定HTTPS実機試験キット試作
+- 変更内容: #152の隔離ポータルに専用HTTPS起動条件、期限、固定版・試行の照合、端末申告、停止条件を追加。
+- 検証範囲: Work Cloudで合成データとブラウザーを利用。実機・実配信は未実施。正式結果はGitHub Checksで候補SHA別に扱う。
+- 関連: #146、#150、#151、#152。本番公開、実データ書込み、Stage 3B HOLDは従来の受入条件に従う。
+
+## 2026-12-09 (JST): Stage 3B-13 通常Safari用の隔離試験ポータル
+- Work Cloudで別担当がポータルを実装。Loading Museumの共通入口、試行ID、手順表示、未実施の区別を参照。loopback専用配信で合成IndexedDB、比較画面、自記式原票、停止・再開を実装。
+- ChromiumのPC幅と390pxタッチ相当で、固定バイト、3起動での再読取り、1書込み、エクスポート、途中停止、版不一致の停止を検証。物理iPhone、実機原票の独立受入、HTTPS配信は未実施。Refs #150。
 
 ## 2026-12-09 (JST): Stage 3B-13A 独立審査と取引ID照合の修正
 - Work Cloudで独立審査担当が v1 の P2 反例を固定。配列になった取引IDで重複または書込ID再利用が誤受理された。UUID・SHA識別子に文字列型を要求し、同じ原票を独立担当が再実行して2件とも拒否を確認。
