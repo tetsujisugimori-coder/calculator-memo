@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-const candidate = readFileSync(new URL('integrated-ci.yml', import.meta.url), 'utf8');
+const candidate = readFileSync(new URL('../../research/pages-release/integrated-ci.yml', import.meta.url), 'utf8');
 const live = readFileSync(new URL('../../.github/workflows/deploy-pages.yml', import.meta.url), 'utf8');
 const git = (...args) => spawnSync('git', args, { encoding: 'utf8' }).stdout.trim();
 

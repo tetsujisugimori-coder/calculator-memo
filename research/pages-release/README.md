@@ -56,4 +56,4 @@ stateDiagram-v2
 4. 切替後のmainから#147統合treeを再計算する。固定版が変われば正式CI、GUI、保全と範囲の再受入が必要。旧残存リスクの条件付き合意はそのまま参照する。
 5. 実公開接続は別PR・別承認。GitHub Environmentの承認と配布artifact digestの厳密照合、再実行／外部経路、部分停止時の照会・復旧が成立してから検討する。
 
-`node --test research/pages-release/verify.test.mjs` で現行経路と候補の境界および対象固定の対照を実行する。旧配信の消去・再配信や運用承認の消費はこの試作に含めない。
+`node --test e2e/pages-release/verify.test.mjs` で現行経路と候補の境界および対象固定の対照を実行する。旧配信の消去・再配信や運用承認の消費はこの試作に含めない。
