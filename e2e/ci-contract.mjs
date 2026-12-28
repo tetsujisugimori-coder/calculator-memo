@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { scenarios } from './scenario-config.mjs';
-const counts = [116, 115, 116, 116, 116, 117];
-const checkpoints = [95, 93, 93, 93, 93, 95];
+const counts = [189, 188, 189, 189, 189, 190];
+const checkpoints = [100, 98, 98, 98, 98, 100];
 /** Validate before a successful worker discards its live trace, and again when aggregating. */
 export function validateScenarioCoverage(record, expectedSha, requireSuccess = true) {
   assert.match(expectedSha, /^[0-9a-f]{40}$/);
@@ -22,7 +22,7 @@ export function validateScenarioCoverage(record, expectedSha, requireSuccess = t
     assert.equal(record.screenshotCheckpoints.length, checkpoints[index], 'All historical screenshot geometry checkpoints must execute');
     assert.equal(new Set(record.screenshotCheckpoints.map(check => check.name)).size, checkpoints[index], "Duplicate geometry checkpoint");
     assert.ok(record.screenshotCheckpoints.every(check => check.horizontalFit === 'passed'));
-    if (observed.hasTouch) assert.equal(observed.touchActivations, 907);
+    if (observed.hasTouch) assert.equal(observed.touchActivations, 1344);
   return observed.id;
 }
 /** Fail closed: exit codes alone cannot certify complete, correctly identified coverage. */

@@ -1,4 +1,76 @@
+## PR #71 Backspace追加後の正式GUI契約（2026-12-29 JST・候補）
+
+過去節の1128 checksは当時の契約。現候補は **1134 checks（既存1128＋各条件1件×6）、592 geometry、132 PNG、touch条件ごと1344操作、6条件**。既存の書込み安全検査・故障対照・正式GUIの失敗判定を変更しない。Backspaceの表示・寸法を各条件で検査し、touch時は44×44 CSS px以上を要求する。正式CIでの実測は未確定。
+
+# Stage 3A 独立受入
+
+`node e2e/run-selective-safety-gui.mjs` は既存正式GUIと別の8条件（Chromium/WebKit ×375/390 ×light/dark）を実行する。CSS200%に加えて対象textのcomputed font-sizeを実測して2倍にする対照、原文保持候補/直前再検証、STALEと明示再生成、長ID/数式/未知field、touch/Space/フォーカス復帰、44px/横幅/クリッピング、app set/remove/clear各0・全保存原文不変を検査する。実OS文字拡大の検査ではない。
+
+実行ごと `gui-evidence/stage3a-<HEAD>-<UTC>-<UUID>/` を非recursive mkdirで新設し、provenance（SHA/tree/dirty/bundle/run/attempt）、結果、PNG3枚/条件・失敗traceを保存する。再実行で以前のdirectoryを使わない。job15分/GUI5分、成果物7日。欠測・signal・失敗は非0。`selective-safety-ci.node-test.mjs` は独立契約で、既存正式6/1128/592/132/3workers/30分を変更しない。PR #115の5/6欠測やUNKNOWN原因を局所成功で解決しない。実機Safari/VoiceOver/OS文字拡大/softkeyboardはNOT_TESTED。
+
 # PR GUI regression
+
+## Stage 3B-3: UNKNOWN後の正式GUI契約（2026-11-06 JST）
+
+レポート確認保存への合成quota例外は、mutation開始後のためUNKNOWN/HOLDとする。失敗時とAPI回復後の明示1600ms観測窓の両方で、setItem試行が1回のまま、保存原文が完全一致し、タイトル・Markdown・備考・根拠IDのdraftを保持し、通常保存と確認保存を無効にしていることを検査する。同じruntimeでの再試行を期待せず、明示reload後に保存済みレポートをUIで開き、未保存の備考と根拠リンクを再入力した新しい明示操作で、従来のロック待機・確認履歴検査を続ける。製品HOLDの解除APIや保存fixtureの差替えは使わない。
+
+**1128 checks・592 geometry・132 PNG・6条件は不変更。touch条件の実操作数は1337→1344（+7）**。増分はUNKNOWN後のMarkdown編集1、reload後のライブラリを開く1・レポートを開く1・Markdown編集1・根拠欄を開く1・selectをtapする1・根拠追加1。すべて既存activate経由のnative touchで記録し、この区間も厳密に7回を照合する。従来assert、画像地点、geometryを減らさない。旧1337のartifactを新契約で成功扱いしない負対照を追加した。過去節の1337は旧契約の記録であり、現在の判定は本節とci-contract.mjsに従う。
+
+正式header stressの721/800pxは、次のgrid行にあるメモ操作へsticky電卓が重なる実レイアウト問題の修正に合わせ、computed position=static、scroll前後のdocument座標不変、メモ行の非重なり、スクロール後の新規作成ボタンの有効性・viewport内・中心hit-testを検査する。1365pxでは従来のstickyとheader下28±1pxを維持する。721/800/1365×200/100%の検査地点、既存screenshot/geometry数は減らさず、メモ操作のprobeは追加click/tapを発生させない。これは保存契約の緩和ではない。
+
+原REDはHEAD715808cの正式6条件artifactに残し、改訂コードの正式成功は新HEADの原artifact再集約でのみ判定する。Node負対照はブラウザ成功の代用ではない。
+
+## 選択復元計画（第2段階）の独立受入
+
+`node e2e/run-selective-restore-plan-gui.mjs` は所有loopback previewとexact HEADの配信照合後、Chromium/WebKit ×375/390 ×light/dark・CSS200%の8条件を実行する。UNCHANGED事前検証PASS、ADDの構造PASS/原文保持BLOCKED、選択/別page/同タブ/読取失敗/ファイル変更の失効、keyboard Space・focus復帰、長ID・44px・横幅、current/recovery/other原文不変・app set/remove/clear=0を検査。2PNG/条件、失敗時trace、進捗JSONを保存する。独立workflow `selective-restore-plan.yml`（15分job/GUI5分）で既存正式6/1128/592/132/3workers/30分と別評価。実機Safari/VoiceOver/OS文字拡大/ソフトキーボードは未検証。自己検証であり独立レビューではない。
+
+## PR #113 fixed quote overflow regression
+
+`node e2e/quote-overflow.mjs . narrow --expect-fit --causal --negative-control` replays the exact synthetic storage, two quote UUIDs/timestamps and 1844-character inserted bodies from run 41192402203. The diagnostic fixes generation only in the test page; production UUIDs, clocks and storage formats remain unchanged. It records visible versus closed-details geometry/styles, all-character ranges and isolated temporary causal interventions. The repaired paragraph alone receives `line-break:anywhere`; restoring its old line breaking must expose overflow in the fixed non-touch 390px condition.
+
+`node e2e/run-quote-overflow.mjs` adds eight independent native emulated-touch cases: Chromium/WebKit × 375/390 × light/dark at CSS200%. Each checks the unchanged strict horizontal-fit predicate and every inserted byte, two UUID calls, zero app localStorage set/remove/clear calls, and exact stored values. An owned loopback preview returns HEAD/tree/dirty and bundle digest identity. The independent `quote-overflow` job uses pinned dependencies and preserves its results, traces and PNGs in a separate artifact. It does not replace the formal six scenarios, 1128 checks, 592 geometry points, 132 PNGs, three workers, 30-minute job or successful-formal-trace suppression. Physical-device limitations remain unchanged. [Cause and local evidence](../docs/maintenance/pr113-quote-overflow-20261101/README.md).
+
+## JSONバックアップの別枠GUI（2026-10-30 JST）
+
+既存の1128検査群・592 geometry・132 PNG・touch各1337・6条件・3 workers・30分は変更しない。別段階 `backup-gui` で Chromium/WebKit の375・390pxとlight/darkの計8条件を、CSS 200%・touchで検査する。合成データの出力JSON原文と保存前後、日時付きfilename、44px操作、横はみ出し、別pageの変更による失効を確認する。別段階の結果は既存件数に加算せず、保存結果・ログをCI artifactsで確認する。ダウンロードイベントは端末の保存完了やiPhone実機Safariを意味しない。失敗時の表示・未保存状態との非干渉・同一ターンABAは別の単体／統合テストで扱う。
+
+## 本文確認中の前後移動・追加受入条件（2026-10-28 JST）
+
+追加契約は **1128検査群（既存1092＋本文側36）、geometry592箇所、代表PNG132枚、成功trace0**。既存6条件・3 workers・30分上限を維持。touch条件ごとのnative activationは **1337回（既存1306＋31）**。最終HEAD CIでの確認前に成功を意味しない。
+
+`audit-body-item-navigation.mjs` は各条件6群を追加する。①同じ保存記録を参照する異なる引用出現を本文側で移動し、隣接する追跡不能な旧差分を飛ばさず、拒否時の現在位置/選択/強調を保持。②現在filterと本文順を再利用し、移動後の現在項目へ詳細・filter・focusを復帰。③keyboard/touch、両themeとCSS200%、端の非循環とfocus保持。④本文ABA後の失効と明示照合後選び直し。⑤別pageからの実storage更新で強調/位置失効・保持本文保護。⑥1件の両端無効、終了/再表示/0件の状態破棄。既存固定A/B資料の正式回帰は削減しない。
+
+透過Storageラップで原本読取/保存の追加回数を確認し、fixture設置・独立writer以外の保存を禁止する。元bytes（snapshot/確認履歴を含む）と本文を比較し、ラップ・合成データはfinallyで復元。新保存領域やアプリ内テストフックは使用しない。新チェック地点は既存の厳密な横はみ出し検査のみ、画像数・既存geometryを減らさない。実機iPhone Safari/VoiceOver/OS文字拡大未検証、既存WebKit時間変動を解決済みとしない。
+
+2026-10-28 18:43 JST
+
+
+## 点検項目の前後移動・追加受入条件（2026-10-28 JST）
+
+今回の追加契約は **1092検査群（従来1056＋前後移動36）、geometry592箇所、代表PNG132枚、成功時trace出力0**。既存の6条件・3 worker・30分上限は不変。touch条件は **1306回のnative activation（従来1270＋今回36）**。これは要求件数であり、最終HEADの正式CI成功を先取りするものではない。
+
+`audit-item-navigation.mjs` は各条件に6群を追加する。①正常引用と追跡情報なし差分を本文順に飛ばさずたどり、端で循環せずfocusを保持。②選択後の連続本文往復とlight/dark CSS200%操作。③絞り込み時の出現保持・件数位置更新・対象外選択の明示解除。④native textareaでABA編集後の失効と明示再取得後の未選択。⑤1件時の両端無効と閉鎖・再表示。⑥0件時に位置や前後操作を捏造しない。異なる引用IDは同じ記録・式情報を参照する。Enter/Spaceのkeyboard検証は36回のdriver click/tap/selectとは別計数。
+
+通常移動で原本取得が増えないことを確認するため、`Storage.prototype.getItem` を透過ラップして対象keyの読取数を数え、保存bytesは元getterで比較する。アプリの取得・解析・状態判定を代替しない。ラップと合成保存内容は `finally` で復元する。レイアウトは既存の厳密な横はみ出し検査を使い、過去のgeometry/画像を削減せず、新しい撮影地点は追加しない。
+
+期待値・待機上限・workflow時間・ブラウザ条件・保存保護は緩和しない。実機iPhone Safari・VoiceOver・OS文字拡大は未検証で、CSS200%・Linux Playwright WebKitを代替証明にしない。最終実行の証拠と、新機能試験のRED/GREENは、既存不具合の再現・修正と区別して記録する。
+
+2026-10-28 16:40 JST
+
+## Current Issue #98 roundtrip acceptance (2026-10-27 JST)
+
+The required contract is now **1056 groups (1014 prior groups retained + 42 roundtrip groups), 592 geometry checkpoints (580 retained + 12), 132 representative PNGs (126 retained + 6), and zero successful traces**. The same six Chromium/WebKit contexts, three workers and 30-minute job remain unchanged. Each touch context now requires 1270 native activations (1216 retained + 54). These are required acceptance counts, not a claim that the final-HEAD formal CI has already passed; exact-run results belong in the PR verification record.
+
+`audit-roundtrip-navigation.mjs` adds seven groups per context: (1) repeated material/A/B roundtrips with original detail and focus restored, and both themes at CSS 200%; (2) independent quote occurrences with filter, list scroll and focus restored; (3) prefix/suffix edits revalidated before navigation; (4) deleted/duplicate targets refused without changing selection, held body or saved bytes; (5–6) separate-page storage update/deletion expires return authority while retaining the draft; (7) explicit roundtrip end and a later audit close clear temporary state. The existing scanners remain the candidate authority. Equal-looking prose with distinct valid IDs is tested separately from prohibited duplicate IDs.
+
+The helper uses 54 real scenario-driver activations, including one native select activation before `selectOption`; mobile uses tap. Four additional keyboard key presses (Enter navigation, Enter return, Enter reopen, Escape close) are counted separately from the 54 native driver activations; keyboard focus restoration is asserted. Body edits use the native textarea input path. Storage writes are limited to synthetic fixture setup and an isolated same-origin writer page. No expected outcome, previous test, timeout, browser condition or failure check was weakened. Two layout checkpoints are added per context; the light-theme temporary-target image is retained and the dark checkpoint retains geometry only. CSS root font-size stress is not native OS text enlargement, and WebKit is not physical iPhone Safari or VoiceOver.
+
+
+Current Issue #94 fixed comparison insertion acceptance: **972 groups (966 previous groups retained + 6 ambiguous-terminator regressions), 568 geometry checkpoints (562 retained + 6 preview checkpoints), 120 representative PNGs (114 retained + 6 preview images), and zero successful traces**, across the unchanged six conditions and three workers within the existing 30-minute job. Historical counts below describe their own revisions; completion evidence must identify the actual tested HEAD.
+
+PR #95 P2 adds one group per condition after the eight insertion groups below: real editor input containing outer A / material start / early same-ID end / internal B / actual end. Both selection controls must retain eligible outer A and exclude B, the inventory must be incomplete with no inferred evidence, and held text and saved storage must remain unchanged. Two extra real activations make the helper total 71 and the mobile scenario total 1172. No existing check, geometry checkpoint, screenshot, wait threshold, browser condition or worker is removed or relaxed. LF/CRLF/CR and broader malformed-boundary cases remain separately covered by unit/StrictMode tests; this new native group does not claim OS text-size or physical-device coverage.
+
+The new `audit-comparison-insertion.mjs` adds eight acceptance groups in each condition: (1) exact existing export bytes in the full insertion preview, direction/Unicode/long IDs, cancel focus and both-theme 200% layout; (2) selected prose retained, insertion and exact dedicated undo without persistence; (3) self-reference exclusion and refusal to delete duplicated material after editing; (4–5) real second-page saved-report update/deletion while CalculatorApp retains its draft, including the saved-body uncertainty after explicit source refresh; (6) acquisition/swap invalidation and reversed direction; (7) reason-bearing incomparable zero-item insertion, explicit save and real reload; (8) rejection inside an already protected comparison material. After the independent P2 review, a known-unsafe undo is not offered: the edited body and visible non-operation reason are asserted instead of tapping an ineligible control. All eight acceptance groups remain; this removes one invalid operation, not a verification. The original eight groups use 69 real button activations per condition; the additional boundary group raises the helper total to 71 (mobile scenario total 1172). The helper has a local exact activation-count assertion, and does not replace UI actions with DOM content writes. Direct storage writes are restricted to synthetic fixture setup and the independent writer page. Selection setup uses the textarea selection API, not a body rewrite. Additional live layout assertions reuse the existing strict predicate; the existing 562 named geometry checkpoints / 114 PNGs remain intact, with one newly retained insertion-preview screenshot and geometry checkpoint per condition (568 / 120 total). These show the new full-preview surface at 200% with a test-only identity overlay. Unit/integration tests carry the larger malformed-envelope, capacity, position-generation and stale-action matrix; these eight browser groups do not claim to exhaust it.
 
 Every ordinary `pull_request` runs `.github/workflows/verify-pr-gui.yml`, including draft PRs and forks (subject to GitHub's normal approval policy). This workflow never deploys. It uses only `contents: read`, no repository secrets, no `pull_request_target`, and no persisted checkout credential. The production Pages workflow is separate and unchanged.
 
@@ -21,7 +93,7 @@ Each scenario actively exercises:
 
 - Issue #5 Backspace acceptance: the visible `⌫ 戻す` button is at least as tall as a standard key in every context; touch contexts at 375px and 390px also require a 44×44px minimum target. Existing click/tap and keyboard deletion checks remain active. This adds one named acceptance check per context without adding a touch activation or screenshot.
 
-- Optional confirmation remarks: 500 UTF-16 units (including Japanese, emoji, newlines and HTML/Markdown-looking text), visible 501-unit rejection without truncation, canceled-close and ordinary-save draft retention, injected quota failure with unchanged raw storage, retry held at the Web Locks boundary with disabled input, and clearing only after successful explicit confirmation. Timeline checks distinguish absent legacy remarks from newly saved empty remarks, preserve exact plain text and line breaks, and retain the existing two-theme 200% layout/read-only checks. These extend existing checks without adding screenshots or changing successful-trace policy.
+- Optional confirmation remarks: 500 UTF-16 units (including Japanese, emoji, newlines and HTML/Markdown-looking text), visible 501-unit rejection without truncation, canceled-close and ordinary-save draft retention, injected quota UNKNOWN with unchanged raw storage and zero retry after API recovery, explicit reload and UI draft reconstruction, a new confirmation held at the Web Locks boundary with disabled input, and clearing only after successful explicit confirmation. Timeline checks distinguish absent legacy remarks from newly saved empty remarks, preserve exact plain text and line breaks, and retain the existing two-theme 200% layout/read-only checks. These extend existing checks without adding screenshots or changing successful-trace policy.
 
 - Calculation evidence: preview/cancel cannot persist records; two explicit recalculations append two batches only after save; actual legacy/ID inputs, old records after source edits, failed rollback, explicit trial apply and save, report copy/download and read-only reproduction verification. Existing six engines/viewports and screenshot/trace budgets are unchanged.
 
@@ -69,7 +141,7 @@ node e2e/node_modules/playwright/cli.js install --with-deps chromium webkit
 node e2e/smoke.mjs
 ```
 
-On supported Linux CI, `install --with-deps` installs the browser's official OS dependencies. Local installation may require administrative permission; do not bypass a permission denial. Test output is in ignored `gui-evidence/`. Six workers use fixed isolated loopback ports `4280`–`4285`, each requiring a free port and terminating its own preview. At most two workers run concurrently on the same runner. It never reuses an existing server. Do not run with real user browser profiles or storage.
+On supported Linux CI, `install --with-deps` installs the browser's official OS dependencies. Local installation may require administrative permission; do not bypass a permission denial. Test output is in ignored `gui-evidence/`. Six workers use fixed isolated loopback ports `4280`–`4285`, each requiring a free port and terminating its own preview. At most three workers run concurrently on the same runner (explicit owner approval, 2026-10-26 JST; earlier two-worker history below is retained). It never reuses an existing server. Do not run with real user browser profiles or storage.
 
 ## Reproducibility
 
@@ -236,7 +308,7 @@ The full unit suite separately covers snapshot/generation guards and late asynch
 
 ## CI measurement and evidence policy (PR #43)
 
-`smoke.mjs` coordinates six isolated `scenario.mjs` processes, at concurrency two.
+`smoke.mjs` coordinates six isolated `scenario.mjs` processes, at concurrency three (owner-approved 2026-10-26 JST).
 Each has a fresh browser/context/storage, a unique port and evidence directory.
 The coordinator writes the built-output identity once before starting workers;
 workers read and verify it. Configuration, exact SHA, all acceptance counts,
@@ -545,3 +617,142 @@ is injected only in a fresh test context and restored before leaving the fixture
 ### Issue #67 確認履歴タイムライン
 
 既存6条件へ3確認ずつ追加し、総計690確認（115/114/115/115/115/116）、mobile906操作を要求する。同一時刻と逆順記録、式/本文/両方差分、履歴なし、実他タブ更新と再取得失敗、原本不変、両テーマ200%文字とキーボード展開を検査。幾何562確認、PNG114枚、30分、成功trace0の既存契約は維持する。これらは期待条件であり、実行結果は各runのsummaryを確認する。
+
+## Issue #72 template and heading navigation
+
+Each existing context adds one acceptance group for append/explicit undo, duplicate headings, fenced-code exclusion, edit selection, preview focus and exact raw storage invariance. Eight real activations are added per context (mobile 915), making 696 checks. Existing 562 geometry points, 114 PNG cap, successful trace suppression and 30-minute budget remain unchanged. Existing two-theme 200% report layout checks also require the chapter disclosure. No dependency on unmerged PR #71.
+
+## Issue #74 saved calculation quotes
+
+Two new acceptance groups in each existing context cover saved-linked record/block selection, cancel, selection-preserving insertion, dedicated undo, immutable negative-zero/actual-input snapshots, ordinary save/reload without confirmations, and read-only source navigation. Both themes at 200% text use horizontal-fit assertions without additional screenshots. A deliberately simulated storage notification makes the source stale and disables save; explicit refresh detects changed and deleted source records without rewriting the quote or raw storage. The adjacent refresh scenario continues to cover real second-tab application saves.
+
+Required totals are 708 checks (118/117/118/118/118/119), 936 mobile touch activations per context, and the unchanged 562 screenshot checkpoints and 114 PNG cap. The six conditions, 30-minute CI limit and successful trace discard remain unchanged. These counts describe the acceptance contract, not a claim of execution. Real iPhone Safari and VoiceOver are not covered by browser emulation.
+
+Citation layout uses a 113-character record ID and an unbroken 203-character expression. In both themes at 200% text, picker preview, reloaded report preview and saved detail must each expose both citation code blocks with computed `white-space: pre-wrap`, and both code/pre `scrollWidth <= clientWidth + 1`. This specifically catches internal horizontal scrolling that document/dialog width checks alone miss; it adds no PNG or acceptance-group count.
+
+
+## Issue #76 fixed-quote versus explicit saved-record comparison
+
+Two added acceptance groups in each unchanged context exercise the distinct
+comparison entry, initially empty target selection, same-memo saved-link-only
+candidates (excluding the quoted ID, unlinked records and another linked memo),
+full-record changed/added rows and initially selected quoted block, negative-zero
+actual inputs, and edited-citation disclosure. Both themes at 200% text retain
+horizontal-fit checks without adding screenshots. The saved source is then changed
+while comparison is open: stale results must disappear, and explicit refresh and
+reopening require a fresh target selection. The original embedded snapshot remains
+the before side, never the updated source or current memo blocks. Raw storage,
+report text and confirmation history remain unchanged by comparison.
+
+Required totals become 720 checks (120/119/120/120/120/121) and 945 mobile
+activations per context. The focused Chromium 375px touch run observed 30
+activations in this quote fixture, nine more than its previous 21. Existing 562
+geometry checkpoints, six conditions, 114 retained PNGs, two workers, 30-minute limit and zero successful trace exports
+remain unchanged. These counts are acceptance requirements, not execution results;
+the exact final-head CI establishes completed coverage.
+
+
+## Fixed quote difference insertion (Issue #78)
+
+The same six contexts now exercise full Markdown preview/cancel and nested Escape/focus trapping, explicit insertion at a selected range start with exact original quote preservation, dedicated undo, and disabling undo after subsequent user edits. They also prepare a preview before a storage update, require its removal and a disabled insertion action, and retain the existing explicit refresh/reselection regression. Preview data uses the existing long expression/record ID and is checked in both themes at 200% text without internal code overflow, both before insertion and in the ordinary report preview afterward. No insertion, cancellation or undo writes storage or confirmation history.
+
+Two acceptance groups and thirteen activations per context are added: required totals are 732 checks (122/121/122/122/122/123), 958 mobile touch activations, and unchanged 562 historical geometry checkpoints. Extra live fit assertions do not create screenshots: 114 PNG cap, successful trace discard, six contexts and 30-minute CI limit remain unchanged. These are required contracts, not claimed completed test results. Physical iPhone Safari, VoiceOver and software keyboard remain outside these automated checks.
+
+## Comparison difference source tracking (Issue #82)
+
+Two added acceptance groups per existing context open the new source audit from an inserted difference, identify both records, navigate to both current saved-record details and return keyboard focus, and explicitly reopen historical versus current comparisons. Both themes at 200% text retain live horizontal-fit assertions on the long ID/expression fixture without additional screenshots. A synthetic storage update while the current comparison is open must discard that view and block current-source operations; explicit refresh must not reopen stale comparisons. Reopening historical evidence must retain the inserted snapshot while current comparison exposes the changed source. All read-only operations retain exact draft text, raw storage and confirmation history. The fixture restores only its synthetic source after the test, never through an application repair action.
+
+The acceptance contract now requires 744 checks (124/123/124/124/124/125) and 970 real mobile activations per touch context. All 562 historical geometry checkpoints, six browser conditions, 114 PNG cap, success trace suppression and the 30-minute CI limit are unchanged. Counts are requirements, not a claim of execution; final-head CI establishes the results. Physical iPhone Safari, VoiceOver and the OS software keyboard remain unverified by emulation.
+
+
+## Evidence audit Markdown export (Issue #86)
+
+Two acceptance groups are added inside the existing mixed quote/difference fixture in each of the unchanged six contexts. Before any explicit acquisition, copying must identify the actual unsaved report and preserve both source IDs without declaring a match. After explicit acquisition, an empty review filter must not remove either occurrence from the copied or downloaded report. Copy/download and fallback text are compared byte-for-byte except for the separately labeled output time; the original acquisition time remains identical. A synthetic clipboard refusal must show failure, expose the complete read-only manual-copy field, and retain all source/storage/snapshot data. The existing long record IDs and a literal Markdown/HTML-looking long title are checked with both themes at 200% text without added screenshots. The existing real-second-tab test now additionally exports the expired state and rejects the old match and acquisition timestamp before explicit reacquisition.
+
+The clipboard sink verifies payload and application response, not the OS clipboard. Download checks actual browser download bytes, not physical disk retention on iOS. No extra app-wide fixture or duplicated suite is introduced. Required totals become 774 acceptance checks (129/128/129/129/129/130) and 991 real mobile activations per touch context. The 562 historical geometry checkpoints, 114 retained PNG cap, successful trace discard, two-worker concurrency, 30-minute CI limit and all previous checks remain unchanged. These are acceptance contracts, not execution results; final-head CI supplies the evidence. PR #85's earlier selection-position issue remains a root-cause-unknown residual risk.
+
+## PR #87 retained-body storage-event regression
+
+The six existing conditions additionally execute `audit-storage.mjs` against the real CalculatorApp tree. A second page in the same browser context writes only synthetic localStorage data; no replacement component props or synthetic `StorageEvent` substitutes for this path. Changed/deleted saved reports, locally edited text and an unrelated saved memo each exercise immediate output, explicit source recheck, audit close/reopen, downloaded Markdown parity and unchanged storage/retained editor text. Deferred clipboard resolution and rejection must not resurrect notices or manual-copy recovery after an external update. Both themes at CSS 200% retain horizontal fit and keyboard Escape focus return.
+
+These new actions use mouse clicks and keyboard focus, including under mobile emulation; they do not claim physical touch or OS text zoom. Existing touch activations (991 per touch condition), 562 geometry checkpoints, 114 PNG outputs, success trace non-retention and 30-minute CI limit are unchanged. Six additional named checks per condition bring the complete contract to **810** checks: **135 / 134 / 135 / 135 / 135 / 136**. This is an addition to, not replacement of, the prior audit/quote/mixed-snapshot cases.
+
+## 固定点検記録（Issue #88）
+`audit-fixed-record.mjs` を各既存条件に追加し、6検査×6条件を加える。
+全体契約は846検査、geometry562、mobile各1036touch（今回のボタン操作45回追加、局所Chromiumで実測）。
+既存PNG114枚・成功時trace非保存・30分上限は不変更。
+合成fixtureを隔離して、未照合／照合済み・全件／絞り込み・指定位置の非破壊挿入／取消・編集後取消拒否・自己参照除外・実別page更新／削除・遅延digest失効・両theme CSS200%と入れ子focus復帰を確認する。
+別pageは同browser context内のアプリを動作させないwriterであり、合成storage eventのみの試験とは区別する。各検査の実行結果・対象SHA・ブラウザ版はprovenance／PRを参照し、ここでは成功を先取りしない。
+
+## Issue #90: fixed audit record A/B comparison
+
+`audit-record-comparison.mjs` adds six acceptance checks in each existing context (36 total), preserving all previous checks. The contract becomes **882 checks**, **562 geometry checkpoints**, **114 successful PNGs**, no successful trace export, and **1086 touch activations per mobile context** (1036 existing + 50 new). The workflow's 30-minute cap, two workers, six engines/viewports, dependency pins and deployment separation are unchanged.
+
+Synthetic version-2 records contain the same stable quote ID and source record ID across A/B. The target's internal/displayed result stays 2 while its expression and actual input change. The helper opens both details and checks actual before/after expression, input, internal result and displayed result independently. It also verifies explicit-only comparison, swap/same-record protection, native second-page changes/deletions/unrelated updates with retained old app data, source recheck, reopen, unsaved editing, immutable storage/history/snapshots, legacy/incomplete-unknown eligibility, exact valid record navigation, long IDs and expressions, expanded before/after details in both themes at CSS 200%, keyboard-only native A/B selection with ArrowDown/Tab and explicit Enter comparison, focus restoration and mobile taps. The initial comparison intentionally uses keyboard activation in all contexts; the other new button/summary activations use the shared tap-aware helper. Comparison data is synthetic historical data, not fabricated real user history.
+
+These focused tests are not full mathematical proof, all corrupt-data coverage, real Safari/VoiceOver, OS text enlargement, or all accessibility acceptance. API-level DOM `disabled` on option is checked directly: Playwright's `toBeDisabled()` reported enabled for an actual `<option disabled>` in the local Chromium probe, so that matcher is not used to certify option eligibility. Backend rejection remains independently unit tested.
+
+### Local focused observations, 2026-10-25 JST
+
+Initial exact-label lookup failed because the label wrapped the select and included option text in its accessible name; product labels were separated from select elements, and exact-name assertions were retained. Chromium 141 at both 375px and 390px completed all six checks and 50 taps each with native keyboard-only initial comparison, expanded details/long expressions, pageerror 0 and exit 0. Local WebKit 26.5 at both 375px and 390px reached six assertions before the final keyboard-only/long-expression additions but stalled during writer-page cleanup and was terminated by a 90-second local probe limit (exit 124). A later 375px probe also passed the six assertions including keyboard-only/long-expression coverage but stalled at the same cleanup: this is **not** a completed GUI PASS. The formal CI uses pinned WebKit 26.0; its final-HEAD result and artifact identity are reported on the PR, not inferred from the local assertion logs. An initial one-shot navigation assertion observed an empty selection before the existing scheduled caret placement; the final test polls for the same exact region bytes rather than weakening the required selection. CI contract tests: 37 pass / 0 fail / 0 skip after the additive count update.
+
+
+## PR #91 empty successful-acquisition regression
+
+The existing six contexts each add one explicit A/B comparison of distinct, checked, successfully acquired, complete records with no evidence items. The real app must show `比較不能`, the no-comparable-items reason, and zero rows, never an overall match. Keyboard activation/focus restoration, both themes at CSS 200%, horizontal fit, and byte-identical stored report/history/snapshots are checked. This adds six checks (882 → 888) and three mobile activations per context (1086 → 1089). Existing 562 recorded geometry checkpoints, 114 representative PNGs, success-trace omission, and the 30-minute workflow limit remain unchanged. Direct additional horizontal-fit assertions do not create screenshot checkpoints.
+
+## Issue #92 比較結果Markdown出力
+既存6条件の固定点検記録比較に、同一プレビュー/clipboard引数/native download bytes、コピー/生成失敗、非同期コピー中の実別ページstorage通知、0件比較不能の出力と入替失効を追加する。合成clipboard sinkはOSクリップボードの権限試験ではない。downloadは実ブラウザのファイルbytesを照合するがOSでの保存完了を保証しない。両テーマCSS200%、focus、保存原本非変更を含む。既存検査を削除せず、geometry562/PNG114/成功trace0/30分上限を維持する。実測件数と最終HEAD結果はLOG/PRで確認する。
+
+Issue #92 CI follow-up: the same two workers now schedule WebKit conditions first; original scenario indices still define ports and final report order. No condition, DPR, check, touch action, geometry, screenshot or timeout is removed. Input wall-time counters aid diagnosis. The historical source sentinel assertion excludes only strictly validated identifier/date paragraphs and verifies every selected snapshot calculation field exactly; negative controls reject leaked values and malformed exclusions. UUID/date digits are not calculation values.
+
+2026-10-26 JST owner-approved follow-up: concurrency is now three within the same existing 30-minute job, not three separate time budgets. Six conditions/DPR/912 checks/562 geometry/114 PNG/no successful traces are unchanged. Historical two-worker statements describe their then-current contract. Startup/end evidence records logical/available CPU, host memory/load, readable cgroup limits and Node process usage; these do not measure browser CPU or prove the delay cause. Whole-suite completion remains required.
+
+## PR #93 GUI acceptance repair
+
+The six original conditions now include one additional single/nested/restored modal decoration contract each: **918 checks = 912 retained + 6**, with **562 screenshot geometry checkpoints / 114 PNGs / zero exported successful formal traces**, three workers and the unchanged 30-minute job budget. Existing delete/cancel input is reused, not skipped or replaced with DOM mutation. Additional backdrop/focus/state assertions do not reduce any original coverage.
+
+The old `formula-calculation-quotes` timing also contained audit storage, fixed audit records, and audit comparison. New stage boundaries separate them; compare their **sum** with the old aggregate. Activation means tap/click plus touch confirmation, not text-entry or isolated React execution. Monotonic sub-timings and visible Linux descendant CPU ticks/RSS are diagnostic observations with recorded collection overhead and explicit missing-data limits. [Repair evidence and retained failures](../docs/maintenance/pr93-gui-repair-20261026/README.md).
+
+
+## PR #93 nested-modal timing repair (2026-10-26 JST)
+
+The added acceptance group reuses the existing formula-library delete/cancel controls: a single modal retains `blur(3px)`, a nested stack has no overlapping backdrop filters, and cancellation restores the single filter and trigger focus without changing saved data. Fixed position/z-index, both viewport axes, and the mobile 44px cancel target are checked. The original 912 groups and all native inputs remain; mobile touch activation count stays 1101. No screenshot checkpoint, PNG, successful-trace policy, worker, DPR, viewport, or timeout was reduced.
+
+Activation evidence separates monotonic pre-dispatch/post-dispatch/touch-observation timestamps from the total wrapper time. Quote, audit-storage, fixed-record, and record-comparison stages now have separate boundaries; earlier `formula-calculation-quotes` totals included all four. Stage resource snapshots record their own observation/persist costs and visible Linux descendant-process counters separately from Node resource usage. Missing `/proc` or cgroup observations remain explicitly unavailable. Raw CPU ticks are not seconds; RSS sums are not unique memory.
+
+The local CSS contrast is diagnostic evidence, not a formal whole-suite result. All initial timeouts and the predeclared matrix outcomes remain in [the repair timing record](../docs/maintenance/pr93-gui-repair-20261026/webkit-timing.md). The nested-stack visual blur change mitigates an observed actionability-delay contribution; exact low-level WebKit/environment causes remain unknown. Final CI must still complete every condition and artifact contract on the final HEAD.
+
+## 独立バックアップGUI（PR #107）
+
+`verify-pr-gui.yml` の `backup` job は正式 `gui` job に依存しない。正式GUIの失敗/timeoutと独立して8条件を実行し、`pr-backup-<HEAD>-<attempt>` にSHA・配信provenance・ケース別進捗・要求後PNG・ログを保存する。正式の1128/592/132に加算しない。job15分、GUI5分、再試行なし、途中記録や8件未満は成功ではない。
+
+ローカルはPages build後 `node e2e/run-backup-gui.mjs`。専用4173番が使用済みなら停止し、既存serverを再利用しない。tracked dirty状態はローカルprovenanceに明記し、CIでは拒否。各contextが配信SHAを照合。追加workflow契約は `node --test e2e/backup-ci.node-test.mjs`（既存46契約と別集計）。
+
+## 独立保全コピー管理GUI（Issue #110）
+
+`recovery` job は正式/backup/restore job に依存せず、同じ固定PR HEADでChromium/WebKit ×375/390 ×light/dark（CSS200%）の8条件を検証する。空一覧・複数/詳細・原文完全一致download・削除承認/取消/Enter・別ページの復元session lock拒否・実storage通知失効・対象だけの削除と原文/他コピー不変・容量再計算・不正/未知record・読取不能UNKNOWN・削除後読戻し不一致の終端UNKNOWN（再取得禁止、無補正、他保存不変）をnative touchで操作する。各条件の確認画面・結果・終端UNKNOWNのPNG3枚を保存する。実機iPhone/VoiceOver/OS保存完了の証明ではない。
+
+Pages build後 `node e2e/run-recovery-gui.mjs`。専用4193番を所有し、配信provenanceとHEADを照合。job15分/GUI5分で、不完全8条件・失敗・signal終了は非0。`pr-recovery-<HEAD>-<attempt>` に条件ごとの結果・PNG・provenance・stageログを保存（7日）。追加契約は `node --test e2e/recovery-ci.node-test.mjs`。正式1128検査・592 geometry・132PNG等へ加算しない。
+
+## Read-only selection restore preview (Issue #112)
+
+`node e2e/run-selection-preview-gui.mjs` owns a fresh loopback server on 4194, verifies served provenance against the exact checkout SHA, and drives `selection-preview-mobile.mjs`. The independent `selection-preview` PR job uses the same pinned Node/Playwright/browser setup, a 15-minute job boundary, and a five-minute GUI boundary. It does not replace or depend on formal/backup/restore/recovery jobs. The existing formal six conditions, 1128 checks, 592 geometry points, 132 PNGs, three workers and 30-minute contract remain unchanged.
+
+Eight fresh synthetic-only contexts cover Chromium/WebKit × 375/390 CSS px × light/dark, all with 200% root font-size and native emulated touch activation. They check valid and rejected upload, category list, literal escaped details, same/different/absent comparisons, missing backup reference, temporary selection/unselection, replacement-file invalidation, storage notification, real second-tab and same-tab invalidation, explicit re-acquisition, read failure UNKNOWN, long text layout, and absence of any restore execution action. An application-page Storage method spy must observe **zero** setItem/removeItem/clear calls across opening, inspecting, comparing, selecting, errors and closing. Synthetic writer-page changes and the same-tab test fixture write are explicitly outside that spy; final exact primary/recovery/unrelated values must match the initial fixture.
+
+Artifacts: `selection-preview-results.json`, `selection-preview-provenance.json`, `selection-preview-ci-outcomes.json`, owned-server log and selected/UNKNOWN representative PNGs. Incomplete cases or missing engines fail the runner; a static contract success is not browser success. Local dirty work is labelled dirty and is not final-HEAD evidence. CSS root-size stress and emulated touches are not physical iPhone Safari, VoiceOver, native OS text-size or OS-file-save verification.
+
+## 選択復元計画 R1/R2 回帰（PR #115）
+
+`node e2e/run-selective-restore-plan-gui.mjs` は既存の計画8条件に加え、各条件で `selective-restore-plan-review-mobile.mjs` を必ずawaitする。確認履歴の未知fenceはUNKNOWN、preview/詳細/計画の参照件数一致、禁止子込み・解除・再選択時の式/レポートUNKNOWN、選択/current raw変更のSTALEと明示再検証を確認する。原独立レビューと同じfixtureを使うが、修正の期待値を検証する実装担当の自己試験であり独立再レビューではない。
+
+合成backupファイルのbytes、current原文・保全slot・他key不変、appのsetItem/removeItem/clear各0、Space・focus復帰・native touch・CSS200%・両theme・375/390pxを検証。各条件は既存PNG2枚＋R1/R2 PNG3枚（計40PNG）を保存。既存の15分job/5分GUIを延長せず、正式6条件/1128/592/132/3workers/30分へ加算しない。
+
+子診断の親伝播P2回帰では同じ8条件内で親のみ、親子両選択、無関係BLOCKED併存を追加する。親行のUNKNOWNと子の出所、行件数1/2、参照実体10/7件の非二重計上、選択STALEと明示再生成を確認する。R1/R2の既存確認も保持。各条件へ親/親子/禁止併存のPNG3枚を追加し、現行の期待は計64PNG。合成f/r/cはcurrentとbackupで同一、backupだけに非選択の別メモ/根拠を置き、禁止併存を同contextで試験する。各contextのraw・backupfile・保全不変と書込0を照合し、15分/5分の境界は維持する。
+
+## Stage 3B-4 isolated IDB and independent original-artifact audit
+
+`storage-idb.yml` runs `node e2e/run-storage-idb-gui.mjs` on a blank loopback origin with fresh synthetic contexts, Chromium/WebKit and375/390/765/1280px (41cases each). The separate reviewer browser driver constructs8 independent counterexamples per engine. IDB is never imported into the product and selective restore remains disabled. See [design](../docs/design/storage-idb-stage3b4.md) and [ledger](../docs/maintenance/storage-idb-stage3b4/verification.md) for UNKNOWN/session/restart limits and original failures.
+
+The existing formal6 job matrix, assertions, worker limits and official aggregator remain unchanged. A separate `formal_independent_audit` job downloads the original6 artifacts and independently checks record identity, counts, every original PNG byte stream/CRC/dimensions/SHA256 and inventory, then compares its totals to the official aggregate. It records sourceHEAD/run/attempt and per-file hashes in `formal-gui-independent-audit-<HEAD>-<attempt>`. Original workers recordSHA but not tree; the audit derives tree from its verified exactHEAD. This is a new artifact audit, not another browser run or human image review. Its own22 synthetic negative controls run with `node --test e2e/review-formal-artifacts.node-test.mjs`; any missing/failed original condition or prerequisite remains failure.

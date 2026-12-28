@@ -1,5 +1,16 @@
+import { captureBrowserSource } from './source-browser-bytes.mjs';
 // Synthetic-only PR GUI regression harness. Run from the repository root.
 import assert from "node:assert/strict";
+import { runtimeResources } from "./runtime-resources.mjs";
+import { assertHistoricalSourceText, expectedHistoricalBlocks } from "./source-evidence-contract.mjs";
+import { exerciseAuditComparisonNavigation } from "./audit-comparison-navigation.mjs";
+import { exerciseAuditBodyItemNavigation } from "./audit-body-item-navigation.mjs";
+import { exerciseAuditItemNavigation } from "./audit-item-navigation.mjs";
+import { exerciseAuditRoundtripNavigation } from "./audit-roundtrip-navigation.mjs";
+import { exerciseAuditComparisonInsertion } from "./audit-comparison-insertion.mjs";
+import { exerciseAuditRecordComparison } from "./audit-record-comparison.mjs";
+import { exerciseAuditFixedRecord } from "./audit-fixed-record.mjs";
+import { exerciseAuditStorage } from "./audit-storage.mjs";
 import { performance } from "node:perf_hooks";
 import { scenarios } from "./scenario-config.mjs";
 import { validateScenarioCoverage } from "./ci-contract.mjs";
@@ -20,11 +31,11 @@ const port = Number(process.env.GUI_PORT);
 assert.ok(Number.isInteger(port) && port >= 1024 && port <= 65535, "Valid isolated preview port required");
 await mkdir(output, { recursive: true });
 const metadata = {
-  schemaVersion: 3, timings: { stages: [], screenshots: [], trace: [] }, screenshotCheckpoints: [], scenarios: [], status: "running", stage: "provenance", checks: [], errors: [],
+  schemaVersion: 3, timings: { stages: [], screenshots: [], trace: [], input: {}, activations: [] }, screenshotCheckpoints: [], scenarios: [], status: "running", stage: "provenance", checks: [], errors: [],
   expectedSha: process.env.EXPECTED_SHA || null,
   branch: process.env.PR_BRANCH || null, pr: process.env.PR_NUMBER || null,
   run: process.env.GITHUB_RUN_ID || "local", attempt: process.env.GITHUB_RUN_ATTEMPT || "1",
-  startedAt: new Date().toISOString(), node: process.version,
+  startedAt: new Date().toISOString(), node: process.version, resourcesAtStart: runtimeResources(),
   runner: { os: process.env.RUNNER_OS, image: process.env.ImageOS, version: process.env.ImageVersion },
   syntheticDataOnly: true, productionDeployed: false,
   method: "Playwright Chromium and WebKit on loopback-only Pages preview; mobile/touch emulation, not physical iPhone Safari",
@@ -34,6 +45,7 @@ await persist();
 const origin = "http://127.0.0.1:" + port;
 const base = origin + "/calculator-memo/";
 let server, log, browser, context, page, expect;
+let verifyBrowserSource;
 let serverReady = false;
 function assertOwnedServer() {
   assert.ok(server && serverReady && server.exitCode === null && server.signalCode === null && !metadata.serverError, "The preview started by this harness must still be alive");
@@ -43,12 +55,29 @@ let currentScenario;
 let activeScenarioRecord;
 // Locator.tap emits touch input; desktop retains mouse clicks. No forced clicks.
 async function activate(locator) {
-  if (currentScenario.hasTouch) {
-    const before = await page.evaluate(() => window.__guiTouchStarts);
-    await locator.tap();
-    await expect.poll(() => page.evaluate(() => window.__guiTouchStarts)).toBeGreaterThan(before);
-    activeScenarioRecord.touchActivations = (activeScenarioRecord.touchActivations || 0) + 1;
-  } else await locator.click();
+  const started = performance.now();
+  const timing = { scenario: currentScenario.id, stage: metadata.stage, operation: currentScenario.hasTouch ? "tap" : "click", startMs: started };
+  try {
+    if (currentScenario.hasTouch) {
+      const before = await page.evaluate(() => window.__guiTouchStarts);
+      timing.dispatchStartMs = performance.now();
+      await locator.tap();
+      timing.dispatchEndMs = performance.now();
+      await expect.poll(() => page.evaluate(() => window.__guiTouchStarts)).toBeGreaterThan(before);
+      timing.touchObservedMs = performance.now();
+      activeScenarioRecord.touchActivations = (activeScenarioRecord.touchActivations || 0) + 1;
+    } else {
+      timing.dispatchStartMs = performance.now();
+      await locator.click();
+      timing.dispatchEndMs = performance.now();
+    }
+  } finally {
+    timing.endMs = performance.now();
+    const durationMs = timing.endMs - started;
+    metadata.timings.activations.push({ ...timing, durationMs });
+    const input = metadata.timings.input[metadata.stage] ||= { count: 0, durationMs: 0, maxMs: 0 };
+    input.count += 1; input.durationMs += durationMs; input.maxMs = Math.max(input.maxMs, durationMs);
+  }
 }
 async function assertHorizontalFit(expectedWidth = currentScenario.width) {
   const dimensions = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
@@ -84,6 +113,20 @@ async function assertHorizontalFit(expectedWidth = currentScenario.width) {
       }
       assert.ok(size.scroll <= size.client + 1, "Synthetic modal content must not be horizontally clipped: " + JSON.stringify(size));
     }
+  }
+}
+async function assertModalBackdropContract(expectedCount) {
+  const observed = await page.locator(".modal-backdrop").evaluateAll(elements => elements.map(element => {
+    const style = getComputedStyle(element), rect = element.getBoundingClientRect();
+    return { filter: style.backdropFilter, position: style.position, zIndex: style.zIndex,
+      nested: Boolean(element.parentElement.closest(".modal-backdrop")), hasNested: Boolean(element.querySelector(".modal-backdrop")),
+      left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: innerWidth, height: innerHeight };
+  }));
+  assert.equal(observed.length, expectedCount, "Exercise the intended single/nested modal state");
+  for (const item of observed) {
+    assert.equal(item.filter, item.nested || item.hasNested ? "none" : "blur(3px)", "Only nested modal stacks suppress backdrop filters");
+    assert.equal(item.position, "fixed"); assert.equal(item.zIndex, "100");
+    assert.ok(item.left >= -1 && item.right <= item.width + 1 && item.top >= -1 && item.bottom <= item.height + 1, "Removing a filter containing block must not move its nested backdrop outside the viewport");
   }
 }
 async function exerciseFormulaLibrary(prefix) {
@@ -129,8 +172,24 @@ async function exerciseFormulaLibrary(prefix) {
   await assertHorizontalFit();
   await screenshot(prefix + "-formula-library-controls", currentScenario.width, false, true);
   await activate(dialog().getByRole("button", { name: "Synthetic renamed formula", exact: true }));
-  await activate(dialog().getByRole("button", { name: "登録式を削除", exact: true }));
-  await activate(page.getByRole("dialog", { name: "登録式を削除しますか？", exact: true }).getByRole("button", { name: "キャンセル", exact: true }));
+  await assertModalBackdropContract(1);
+  const beforeNestedModal = await page.evaluate(() => localStorage.getItem("calculation-memo:data"));
+  const deleteTrigger = dialog().getByRole("button", { name: "登録式を削除", exact: true });
+  await deleteTrigger.focus();
+  await activate(deleteTrigger);
+  await assertModalBackdropContract(2);
+  await assertHorizontalFit();
+  const deleteCancel = page.getByRole("dialog", { name: "登録式を削除しますか？", exact: true }).getByRole("button", { name: "キャンセル", exact: true });
+  if (currentScenario.hasTouch) {
+    const target = await deleteCancel.boundingBox();
+    assert.ok(target && target.width >= 44 && target.height >= 44, "Nested modal cancel retains its 44px touch target");
+  }
+  await activate(deleteCancel);
+  await assertModalBackdropContract(1);
+  await expect(deleteTrigger).toBeFocused();
+  await assertHorizontalFit();
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeNestedModal);
+  await passed(prefix + ": single nested and restored modal filters preserve viewport geometry focus touch targets and saved state");
   await expect(dialog()).toContainText("price * quantity + tax");
   await activate(dialog().getByRole("button", { name: "登録式を削除", exact: true }));
   await activate(page.getByRole("dialog", { name: "登録式を削除しますか？", exact: true }).getByRole("button", { name: "削除する", exact: true }));
@@ -172,6 +231,18 @@ async function exerciseFormulaLibrary(prefix) {
   }
   await passed(prefix + ": formula registration, syntax rejection, cancel, selection, edit, delete/undo, reload and unchanged notes/history");
 }
+// Shared by the live formal scenario and isolated negative controls. These are
+// observations, not a replacement for the browser actions that collect them.
+function assertUnknownReportSave(observed, expected) {
+  assert.equal(observed.attempts, 1, "UNKNOWN must not trigger another storage mutation attempt");
+  assert.equal(observed.raw, expected.raw, "Synthetic quota failure must leave the exact original raw intact");
+  assert.equal(observed.title, expected.title, "UNKNOWN must retain the report title draft");
+  assert.equal(observed.body, expected.body, "UNKNOWN must retain the complete Markdown draft");
+  assert.equal(observed.remarks, expected.remarks, "UNKNOWN must retain all confirmation remarks");
+  assert.deepEqual(observed.linkLabels, expected.linkLabels, "UNKNOWN must retain the selected evidence IDs");
+  assert.equal(observed.confirmationDisabled, true, "UNKNOWN must disable confirmation retry");
+  assert.equal(observed.ordinarySaveDisabled, true, "UNKNOWN must disable ordinary report save too");
+}
 async function exerciseFormulaReports(prefix) {
   await stage(prefix + ": formula-math-reports");
   const original = await storage();
@@ -204,6 +275,30 @@ async function exerciseFormulaReports(prefix) {
   const body = '# 証明と導出\n\n$x^2$\n\n$$\n\\frac{1}{2}\n$$\n\n```html\n<script>alert("no")</script>\n```\n\n<img src=x onerror="window.reportExecuted=true">\n\n参考資料は未記入。\n' + '長い説明と識別情報'.repeat(50);
   await report().getByLabel("レポートタイトル", { exact: true }).fill("Synthetic report / math");
   await report().getByLabel("レポート本文（Markdown）", { exact: true }).fill(body);
+  const navigationRaw = await page.evaluate(() => localStorage.getItem("calculation-memo:data"));
+  const navigationBody = "# 同名\n\n```md\n# 隠す\n```\n\n" + "長い本文の行です。\n".repeat(120) + "\n## 同名\n\n### 日本語 $x^2$ <tag>\n";
+  const bodyEditor = () => report().getByLabel("レポート本文（Markdown）", { exact: true });
+  await bodyEditor().fill(navigationBody);
+  const chapters = report().locator(".report-heading-navigation");
+  await activate(chapters.locator("summary"));
+  await expect(chapters.getByRole("button")).toHaveCount(3);
+  await activate(chapters.getByRole("button", { name: "H2：同名", exact: true }));
+  assert.equal(await bodyEditor().evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), "## 同名");
+  await expect(bodyEditor()).toBeFocused();
+  assert.ok(await bodyEditor().evaluate(el => el.scrollTop > el.clientHeight), "Distant heading must scroll inside the textarea, not only move the selection");
+  await activate(report().getByRole("button", { name: "レポートをプレビュー", exact: true }));
+  await activate(chapters.getByRole("button", { name: "H2：同名", exact: true }));
+  await expect(report().locator(".formula-report-preview h2")).toBeFocused();
+  await activate(report().getByRole("button", { name: "Markdownを編集", exact: true }));
+  await activate(report().getByRole("button", { name: "テンプレートを挿入（末尾に追加）", exact: true }));
+  assert.ok((await bodyEditor().inputValue()).startsWith(navigationBody));
+  await expect(chapters.getByRole("button")).toHaveCount(9);
+  await activate(report().getByRole("button", { name: "直前のテンプレート追加を取り消す", exact: true }));
+  await expect(bodyEditor()).toHaveValue(navigationBody);
+  await activate(chapters.locator("summary"));
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), navigationRaw);
+  await bodyEditor().fill(body);
+  await passed(prefix + ": report template append and explicit undo preserve draft and raw storage; shared heading navigation distinguishes duplicates and fences with editor selection and preview focus");
   const remarks = report().getByLabel("確認時の備考（任意）", { exact: true });
   const confirmReport = report().getByRole("button", { name: "現在の式に対する内容を確認して保存", exact: true });
   const remarksPrefix = '導出式と参考文献を照合 😀\n**太字にはしない** <img src=x onerror="window.remarksExecuted=true">\n';
@@ -259,23 +354,88 @@ async function exerciseFormulaReports(prefix) {
   }
   await page.evaluate(() => document.documentElement.style.fontSize = "");
   const beforeFailedConfirmation = await page.evaluate(() => localStorage.getItem("calculation-memo:data"));
-  // Fail only the synthetic storage write. Checked persistence must retain the
-  // draft, leave the exact raw original intact, and permit a corrected retry.
+  // A generic thrown mutation is UNKNOWN even when this synthetic fixture
+  // deliberately throws before native setItem. API recovery cannot clear HOLD.
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
+    let fail = true;
+    window.__remarksWriteAttempts = 0;
     Storage.prototype.setItem = function (key, value) {
-      if (this === localStorage && key === "calculation-memo:data") throw new DOMException("Synthetic quota failure", "QuotaExceededError");
+      if (this === localStorage && key === "calculation-memo:data") {
+        window.__remarksWriteAttempts++;
+        if (fail) throw new DOMException("Synthetic quota failure", "QuotaExceededError");
+      }
       return setItem.call(this, key, value);
     };
-    window.__restoreRemarksWrite = () => { Storage.prototype.setItem = setItem; };
+    // Keep counting after availability returns, so a silent retry cannot pass.
+    window.__allowRemarksWrite = () => { fail = false; };
   });
   await activate(confirmReport);
-  await expect(report().getByRole("alert")).toContainText("レポートを保存できませんでした");
+  const unknownNotice = report().getByRole("alert").filter({ hasText: "保存された可能性があるため再試行を停止" });
+  await expect(unknownNotice).toHaveCount(1);
+  await expect(unknownNotice).toBeVisible();
+  await expect(report().getByRole("alert").filter({ hasText: "保存保護中" })).toBeVisible();
   await expect(remarks).toHaveValue(confirmationRemarks);
   await expect(remarks).toBeEnabled();
+  const recoveryTouchStart = activeScenarioRecord.touchActivations || 0;
+  // Recovery adds seven genuine UI activations, without removing historical
+  // actions or disguising touch as keyboard/programmatic button activation.
+  await activate(report().getByRole("button", { name: "Markdownを編集", exact: true })); // +1
+  const expectedUnknown = { raw: beforeFailedConfirmation, title: "Synthetic report / math", body, remarks: confirmationRemarks,
+    linkLabels: [`メモID：${evidenceMemo.id}　記録ID：${evidenceRecord.id}`] };
+  const observeUnknown = async () => ({
+    attempts: await page.evaluate(() => window.__remarksWriteAttempts),
+    raw: await page.evaluate(() => localStorage.getItem("calculation-memo:data")),
+    title: await report().getByLabel("レポートタイトル", { exact: true }).inputValue(),
+    body: await bodyEditor().inputValue(), remarks: await remarks.inputValue(),
+    linkLabels: await report().locator(".formula-report-evidence-item > p").allTextContents(),
+    confirmationDisabled: await confirmReport.isDisabled(),
+    ordinarySaveDisabled: await report().getByRole("button", { name: "レポートを保存", exact: true }).isDisabled(),
+  });
+  const unknownBefore = await observeUnknown();
+  assertUnknownReportSave(unknownBefore, expectedUnknown);
+  await page.evaluate(() => window.__allowRemarksWrite());
+  // A new draft edit/render after API recovery still must not retry the unknown
+  // operation. Keep the original remarks intact before leaving this runtime.
+  await remarks.fill(confirmationRemarks.slice(0, -1));
+  await remarks.fill(confirmationRemarks);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  // Explicit no-retry observation window, not a sleep used for UI readiness.
+  const observationMs = 1600, observationStarted = performance.now();
+  await page.waitForTimeout(observationMs);
+  const unknownAfter = await observeUnknown();
+  const observationElapsedMs = performance.now() - observationStarted;
+  assertUnknownReportSave(unknownAfter, expectedUnknown);
+  metadata.storageFaults = [...(metadata.storageFaults || []), { scenario: currentScenario.id, operation: "report-confirmation",
+    injected: "synthetic-quota-throw-before-native-mutation", observed: "UNKNOWN/HOLD", observationMs, observationElapsedMs,
+    attemptsBefore: unknownBefore.attempts, attemptsAfter: unknownAfter.attempts,
+    originalRawUnchanged: unknownAfter.raw === unknownBefore.raw,
+    draftRetained: unknownAfter.title === unknownBefore.title && unknownAfter.body === unknownBefore.body
+      && unknownAfter.remarks === unknownBefore.remarks && JSON.stringify(unknownAfter.linkLabels) === JSON.stringify(unknownBefore.linkLabels),
+    automaticRetryAttempts: unknownAfter.attempts - unknownBefore.attempts }];
+  // An explicit reload creates a new runtime; this is a new user operation,
+  // never a retry that clears the previous operation's uncertainty in-place.
+  const reloadDialogs = [];
+  const acceptReload = async dialog => { reloadDialogs.push(dialog.type()); if (dialog.type() === "beforeunload") await dialog.accept(); else await dialog.dismiss(); };
+  page.on("dialog", acceptReload);
+  try { await page.reload(); } finally { page.off("dialog", acceptReload); }
+  assert.ok(reloadDialogs.every(type => type === "beforeunload"), "Only the explicit reload's beforeunload may be accepted");
   assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeFailedConfirmation);
+  await openLibrary(); // +2
+  await activate(library().getByRole("button", { name: "関連レポートを閲覧・編集", exact: true })); // +3
+  await activate(report().getByRole("button", { name: "Markdownを編集", exact: true })); // +4
+  await expect(report().getByLabel("レポートタイトル", { exact: true })).toHaveValue(expectedUnknown.title);
+  await expect(bodyEditor()).toHaveValue(body);
+  await expect(remarks).toHaveValue("");
+  await remarks.fill(confirmationRemarks);
+  await activate(report().getByText("根拠となる保存済み計算記録", { exact: true })); // +5
+  await activate(choices); await choices.selectOption(JSON.stringify([evidenceMemo.id, evidenceRecord.id])); // +6
+  await activate(report().getByRole("button", { name: "根拠に追加", exact: true })); // +7
+  assert.deepEqual(await report().locator(".formula-report-evidence-item > p").allTextContents(), expectedUnknown.linkLabels);
+  await expect(confirmReport).toBeEnabled();
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeFailedConfirmation);
+  if (currentScenario.hasTouch) assert.equal(activeScenarioRecord.touchActivations - recoveryTouchStart, 7, "UNKNOWN recovery adds exactly seven native touch activations");
   await page.evaluate(() => {
-    window.__restoreRemarksWrite();
     const locks = navigator.locks;
     const request = locks.request.bind(locks);
     let release;
@@ -385,8 +545,22 @@ async function exerciseFormulaReports(prefix) {
   await passed(prefix + ": stable formula IDs separate same-name entries and deletion retains orphan report for exact Markdown copy and download rescue");
   for (const theme of ["light", "dark"]) {
     await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.fontSize = "200%"; }, theme);
+    const keyboardActivate = async locator => { await locator.focus(); await page.keyboard.press("Enter"); };
+    await keyboardActivate(report().getByRole("button", { name: "Markdownを編集", exact: true }));
+    const beforeTemplate = await bodyEditor().inputValue();
+    await keyboardActivate(report().getByRole("button", { name: "テンプレートを挿入（末尾に追加）", exact: true }));
+    assert.ok((await bodyEditor().inputValue()).startsWith(beforeTemplate));
+    await keyboardActivate(report().getByRole("button", { name: "直前のテンプレート追加を取り消す", exact: true }));
+    await expect(bodyEditor()).toHaveValue(beforeTemplate);
+    await keyboardActivate(report().getByRole("button", { name: "レポートをプレビュー", exact: true }));
+    await keyboardActivate(chapters.locator("summary"));
+    await keyboardActivate(chapters.getByRole("button").first());
+    await expect(report().locator(".formula-report-preview h1")).toBeFocused();
+    await keyboardActivate(chapters.locator("summary"));
+    assert.deepEqual((await storage()).formulaReports.entries[0], saved);
     await report().getByRole("button", { name: "レポート.mdをダウンロード", exact: true }).scrollIntoViewIfNeeded();
     await expect(report().getByRole("button", { name: "レポート.mdをダウンロード", exact: true })).toBeInViewport();
+    await expect(report().locator(".report-heading-navigation summary")).toBeVisible();
     await screenshot(prefix + "-formula-report-" + theme + "-200-percent", currentScenario.width, false);
   }
   await page.evaluate(() => document.documentElement.style.fontSize = "");
@@ -412,6 +586,489 @@ async function exerciseFormulaReports(prefix) {
   await page.evaluate(data => localStorage.setItem("calculation-memo:data", JSON.stringify(data)), original);
   await page.reload();
   await passed(prefix + ": formula report and orphan survive reload without altering existing calculation notes history or registered execution data");
+}
+
+async function exerciseFormulaQuotes(prefix) {
+  await stage(prefix + ": formula-calculation-quotes");
+  const original = await storage();
+  const now = "2026-10-24T00:00:00.000Z";
+  const formula = { id: "quote-formula", title: "Quote formula", expression: "x * 2", createdAt: now, updatedAt: now };
+  const record = { id: "quote-record-" + "r".repeat(100), calculatedAt: now, persistedAt: now, evaluator: "calculator-memo-v1", status: "confirmed", blocks: [
+    { blockId: "quote-source", position: 1, expression: "z = -0", evaluationMode: "note-variables", inputs: [], result: "-0", resultText: "0", status: "success" },
+    { blockId: "quote-result", position: 2, expression: "z*2" + "+0".repeat(100), evaluationMode: "note-variables", inputs: [{ kind: "variable", name: "z", sourceBlockId: "quote-source", value: "-0" }], result: "-0", resultText: "0", status: "success" },
+  ] };
+  const comparisonRecord = { ...structuredClone(record), id: "quote-comparison-record", blocks: [
+    { ...structuredClone(record.blocks[0]), expression: "z = 6", result: "6", resultText: "6" },
+    { ...structuredClone(record.blocks[1]), inputs: [{ kind: "variable", name: "z", sourceBlockId: "quote-source", value: "6" }], result: "12", resultText: "12" },
+    { blockId: "quote-added", position: 3, expression: "8", evaluationMode: "note-variables", inputs: [], result: "8", resultText: "8", status: "success" },
+  ] };
+  const unlinkedRecord = { ...structuredClone(comparisonRecord), id: "quote-unlinked-record" };
+  const memo = { id: "quote-memo", type: "plain-calculation", title: "Quote saved source", content: "Current draft is not historical evidence", createdAt: now, updatedAt: now,
+    blocks: [{ id: "quote-source", type: "calculation", expression: "z = 999", displayExpression: "z = 999", result: 999, resultText: "999", error: null, evaluationMode: "note-variables" }], calculationEvidence: { version: 1, records: [record, comparisonRecord, unlinkedRecord] } };
+  const otherMemo = { ...structuredClone(memo), id: "quote-other-memo", title: "Unrelated linked memo" };
+  const body = "前文\n選択した文章も残す\n後文";
+  const savedReport = { id: "quote-report", formulaId: formula.id, title: "Quote report", body, createdAt: now, updatedAt: now, confirmedExpression: null,
+    evidence: { version: 1, links: [{ memoId: memo.id, recordId: record.id }, { memoId: memo.id, recordId: comparisonRecord.id }, { memoId: otherMemo.id, recordId: comparisonRecord.id }], confirmations: [] } };
+  const seeded = { ...original, notes: [...original.notes, memo, otherMemo], formulaLibrary: { version: 1, entries: [formula], selectedId: formula.id }, formulaReports: { version: 1, entries: [savedReport] } };
+  await page.evaluate(data => localStorage.setItem("calculation-memo:data", JSON.stringify(data)), seeded);
+  await page.reload();
+  const library = () => page.getByRole("dialog", { name: "登録式ライブラリ", exact: true });
+  const report = () => page.getByRole("dialog", { name: "登録式の関連レポート", exact: true });
+  const picker = () => page.getByRole("dialog", { name: "計算根拠を引用", exact: true });
+  const editor = () => report().getByLabel("レポート本文（Markdown）", { exact: true });
+  const tracking = () => report().getByRole("region", { name: "計算根拠引用の状態", exact: true });
+  const assertQuoteWrapping = async region => {
+    const codes = region.locator('pre > code[data-language="text"], pre > code[data-language="calculator-memo-evidence-v1"]');
+    await expect(codes).toHaveCount(2);
+    for (const code of await codes.all()) {
+      const dimensions = await code.evaluate(element => {
+        const pre = element.parentElement;
+        return { whiteSpace: getComputedStyle(element).whiteSpace, codeScroll: element.scrollWidth, codeClient: element.clientWidth, preScroll: pre.scrollWidth, preClient: pre.clientWidth };
+      });
+      assert.equal(dimensions.whiteSpace, "pre-wrap", "Citation code must wrap despite the general Markdown code selector");
+      assert.ok(dimensions.codeScroll <= dimensions.codeClient + 1 && dimensions.preScroll <= dimensions.preClient + 1, "Citation must not require internal horizontal scrolling: " + JSON.stringify(dimensions));
+    }
+  };
+  const inspectThemes = async region => {
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.fontSize = "200%"; }, theme);
+      await assertQuoteWrapping(region); await assertHorizontalFit();
+    }
+    await page.evaluate(() => document.documentElement.style.fontSize = "");
+  };
+  const open = async (verifySaved = false) => {
+    await activate(page.getByRole("button", { name: "登録式ライブラリ", exact: true }));
+    if (verifySaved) await inspectThemes(library().getByRole("region", { name: "保存済み関連レポート", exact: true }));
+    await activate(library().getByRole("button", { name: "関連レポートを閲覧・編集", exact: true }));
+    if (verifySaved) await inspectThemes(report().getByRole("region", { name: "関連レポートのプレビュー", exact: true }));
+    await activate(report().getByRole("button", { name: "Markdownを編集", exact: true }));
+  };
+  await open();
+  const rawBefore = await page.evaluate(() => localStorage.getItem("calculation-memo:data"));
+  await activate(report().getByRole("button", { name: "計算根拠を引用", exact: true }));
+  await activate(picker().getByRole("button", { name: "引用選択を取り消す", exact: true }));
+  await expect(editor()).toHaveValue(body);
+  const insert = async () => {
+    await editor().evaluate(element => { element.focus(); element.setSelectionRange(3, 13); });
+    await activate(report().getByRole("button", { name: "計算根拠を引用", exact: true }));
+    await picker().getByLabel("引用する保存済み計算記録", { exact: true }).selectOption(JSON.stringify([memo.id, record.id]));
+    await picker().getByLabel("引用するブロック", { exact: true }).selectOption("quote-result");
+    // Assert recorded values, excluding acquisition timestamps and identifiers.
+    await expect(picker().locator(".evidence-block-values")).toContainText("-0");
+    await expect(picker().locator(".evidence-block-values")).not.toContainText("999");
+    await activate(picker().getByRole("button", { name: "引用の挿入前プレビュー", exact: true }));
+    await expect(picker().getByRole("region", { name: "引用の挿入前プレビュー", exact: true })).toContainText("quote-result");
+    await inspectThemes(picker().getByRole("region", { name: "引用の挿入前プレビュー", exact: true }));
+    await activate(picker().getByRole("button", { name: "この引用を本文へ挿入", exact: true }));
+    const inserted = await editor().inputValue();
+    assert.ok(inserted.startsWith(body.slice(0, 3)) && inserted.endsWith(body.slice(3)), "Citation insertion preserves the selected text and unrelated suffix");
+    assert.ok(inserted.includes("calculator-memo-evidence-v1"));
+    assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), rawBefore);
+    return inserted;
+  };
+  await insert();
+  await activate(report().getByRole("button", { name: "直前の引用を取り消す", exact: true }));
+  await expect(editor()).toHaveValue(body);
+  const quotedBody = await insert();
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.fontSize = "200%"; }, theme);
+    await assertHorizontalFit();
+  }
+  await page.evaluate(() => document.documentElement.style.fontSize = "");
+  await activate(report().getByRole("button", { name: "レポートを保存", exact: true }));
+  await expect.poll(async () => (await storage()).formulaReports.entries[0].body).toBe(quotedBody);
+  assert.deepEqual((await storage()).formulaReports.entries[0].evidence.confirmations, []);
+  assert.deepEqual((await storage()).notes, seeded.notes); assert.deepEqual((await storage()).history, original.history);
+  await page.reload(); await open(true);
+  await expect(editor()).toHaveValue(quotedBody);
+  const beforeView = await page.evaluate(() => localStorage.getItem("calculation-memo:data"));
+  await activate(tracking().getByRole("button", { name: "引用元の保存記録・ブロックを開く", exact: true }));
+  const source = page.getByRole("dialog", { name: "引用元の保存記録・ブロック", exact: true });
+  await expect(source).toContainText("quote-result"); await expect(source.locator(".evidence-block-values")).toContainText("-0"); await expect(source.locator(".evidence-block-values")).not.toContainText("999");
+  await activate(source.getByRole("button", { name: "引用元表示を閉じる", exact: true }));
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+  await passed(prefix + ": saved calculation quote cancel insertion undo preview ordinary save reload and source block viewing preserve selected text negative zero and confirmation history in both themes at 200 percent");
+  const comparison = () => page.getByRole("dialog", { name: "引用時の記録と別の保存記録を比較", exact: true });
+  const differences = () => comparison().getByRole("region", { name: "引用時と比較先の差分", exact: true });
+  const selectedDifference = () => comparison().getByRole("region", { name: "選択ブロックの差分", exact: true });
+  const comparisonTrigger = () => tracking().getByRole("button", { name: "別の保存記録と比較", exact: true });
+  const target = () => comparison().getByLabel("比較先の保存記録", { exact: true });
+  const targetKey = JSON.stringify([memo.id, comparisonRecord.id]);
+  const openComparison = async () => {
+    await comparisonTrigger().focus();
+    await activate(comparisonTrigger());
+    await expect(target()).toHaveValue("");
+    await expect(differences()).toHaveCount(0);
+    assert.deepEqual(await target().locator("option").evaluateAll(options => options.map(option => option.value)), ["", targetKey], "Only another explicitly linked record from the quoted memo may be selected");
+    await target().selectOption(targetKey);
+    await expect(differences()).toContainText("変更 2 / 追加 1 / 削除 0");
+    await expect(selectedDifference()).toContainText("quote-result");
+    await expect(selectedDifference()).toContainText("-0");
+    await expect(selectedDifference()).toContainText("12");
+    await expect(differences()).not.toContainText("999");
+  };
+  await openComparison();
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.fontSize = "200%"; }, theme);
+    await assertHorizontalFit();
+  }
+  await page.evaluate(() => document.documentElement.style.fontSize = "");
+  await comparison().getByRole("button", { name: "比較表示を閉じる", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(comparison().getByRole("button", { name: "閉じる", exact: true })).toBeFocused();
+  await differences().getByLabel("詳細を確認するブロック", { exact: true }).selectOption("quote-added");
+  await expect(selectedDifference()).toContainText("引用時の記録には存在しません");
+  await activate(comparison().getByRole("button", { name: "比較表示を閉じる", exact: true }));
+  await expect(comparisonTrigger()).toBeFocused();
+  const editedBody = quotedBody.replace("z*2", "manually edited citation");
+  assert.notEqual(editedBody, quotedBody);
+  await editor().fill(editedBody);
+  await openComparison();
+  await expect(comparison().getByRole("status")).toContainText("引用本文は編集されています");
+  await expect(selectedDifference()).toContainText(record.blocks[1].expression);
+  await expect(selectedDifference()).not.toContainText("manually edited citation");
+  await activate(comparison().getByRole("button", { name: "比較表示を閉じる", exact: true }));
+  await editor().fill(quotedBody);
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+  await passed(prefix + ": explicit quote comparison excludes unrelated and unlinked records, preserves embedded negative zero and full block differences, edited citation notice and two-theme 200 percent layout without saving");
+  const insertionPreview = () => page.getByRole("dialog", { name: "差分の挿入前プレビュー", exact: true });
+  const prepareDifference = async () => {
+    await activate(comparison().getByRole("button", { name: "差分をレポートに挿入", exact: true }));
+    await expect(insertionPreview()).toContainText("quote-report");
+    await expect(insertionPreview()).toContainText(record.id);
+    await expect(insertionPreview()).toContainText(comparisonRecord.id);
+    await expect(insertionPreview()).toContainText("保存と確認は別操作");
+    await expect(editor()).toHaveValue(quotedBody);
+    assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+  };
+  await editor().evaluate(element => { element.focus(); element.setSelectionRange(0, 3); });
+  await openComparison();
+  await prepareDifference();
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.fontSize = "200%"; }, theme);
+    await assertHorizontalFit();
+    for (const code of await insertionPreview().locator('pre > code').all()) {
+      assert.ok(await code.evaluate(element => element.scrollWidth <= element.clientWidth + 1), "Difference data must wrap inside the preview at 200 percent");
+    }
+  }
+  await page.evaluate(() => document.documentElement.style.fontSize = "");
+  await activate(insertionPreview().getByRole("button", { name: "差分挿入をキャンセル", exact: true }));
+  await expect(comparison().getByRole("button", { name: "差分をレポートに挿入", exact: true })).toBeFocused();
+  await prepareDifference();
+  await insertionPreview().getByRole("button", { name: "差分挿入をキャンセル", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(insertionPreview().getByRole("button", { name: "閉じる", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(insertionPreview()).toHaveCount(0);
+  await expect(comparison().getByRole("button", { name: "差分をレポートに挿入", exact: true })).toBeFocused();
+  await prepareDifference();
+  await activate(insertionPreview().getByRole("button", { name: "この差分を本文へ挿入", exact: true }));
+  await expect(comparison()).toHaveCount(0); await expect(editor()).toBeFocused();
+  const differenceBody = await editor().inputValue();
+  assert.ok(differenceBody.length > quotedBody.length && differenceBody.endsWith(quotedBody), "Difference insertion at selected start preserves the complete original quote and selected text");
+  assert.equal(differenceBody.split("calculator-memo-evidence-v1").length, quotedBody.split("calculator-memo-evidence-v1").length, "Difference must not create or replace quote metadata");
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+  await expect(report().getByRole("button", { name: "直前の引用を取り消す", exact: true })).toBeDisabled();
+  const sourceAudit = () => page.getByRole("dialog", { name: "比較差分の出典確認", exact: true });
+  const sourceTrigger = () => report().getByRole("button", { name: "比較差分1の出典を確認", exact: true });
+  await sourceTrigger().focus();
+  await activate(sourceTrigger());
+  await expect(sourceAudit()).toContainText(record.id);
+  await expect(sourceAudit()).toContainText(comparisonRecord.id);
+  await expect(sourceAudit()).toContainText(memo.id);
+  await expect(sourceAudit()).toContainText("quote-result");
+  const identityParagraph = sourceAudit().locator('p').filter({ hasText: /^差分ID：/ });
+  await expect(identityParagraph).toHaveCount(1);
+  const timestampParagraphs = sourceAudit().locator('p').filter({ hasText: /^(保存原本取得日時：|元引用日時：)/ });
+  await expect(timestampParagraphs).toHaveCount(2);
+  assertHistoricalSourceText(await sourceAudit().textContent(), await identityParagraph.textContent(), formula.id, await timestampParagraphs.allTextContents());
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.fontSize = "200%"; }, theme);
+    await assertHorizontalFit();
+  }
+  await page.evaluate(() => document.documentElement.style.fontSize = "");
+  for (const side of ["比較元", "比較先"]) {
+    const trigger = sourceAudit().getByRole("button", { name: `${side}の保存記録を開く`, exact: true });
+    await trigger.focus(); await activate(trigger);
+    const detail = page.getByRole("dialog", { name: "出典の保存記録詳細", exact: true });
+    await expect(detail).toContainText(side === "比較元" ? record.id : comparisonRecord.id);
+    const expectedRecord = side === "比較元" ? record : comparisonRecord;
+    const observedBlocks = await detail.locator('.evidence-block-values').evaluateAll(nodes => nodes.map(node => {
+      const read = (root, label) => [...root.querySelectorAll('dt')].find(dt => dt.textContent === label)?.nextElementSibling?.textContent;
+      return { position: read(node, '本文順'), execution: read(node, '実行順'), mode: read(node, '計算モード'),
+        expression: read(node, '当時の入力式'), display: read(node, '当時の表示結果'), internal: read(node, '当時の内部結果'),
+        inputs: [...node.querySelectorAll('li')].map(input => ({ source: read(input, '実使用元ID'), value: read(input, '実使用内部値'), position: read(input, '参照元の当時の本文順') })) };
+    }));
+    assert.deepEqual(observedBlocks, expectedHistoricalBlocks(expectedRecord), 'Both selected historical records must retain exact expressions, actual inputs, internal values and display values');
+    await assertHorizontalFit();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  }
+  await activate(sourceAudit().getByRole("button", { name: "引用時点の比較を再確認", exact: true }));
+  await expect(page.getByRole("region", { name: "引用時点の比較差分", exact: true })).toContainText("変更 2 / 追加 1 / 削除 0");
+  await page.keyboard.press("Escape");
+  await activate(sourceAudit().getByRole("button", { name: "現在の出典同士を比較", exact: true }));
+  await expect(page.getByRole("region", { name: "現在の出典の比較差分", exact: true })).toContainText("変更 2 / 追加 1 / 削除 0");
+  await page.keyboard.press("Escape");
+  await sourceAudit().getByRole("button", { name: "出典確認を閉じる", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(sourceAudit().getByRole("button", { name: "閉じる", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sourceAudit()).toHaveCount(0); await expect(sourceTrigger()).toBeFocused();
+  await expect(editor()).toHaveValue(differenceBody);
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+  await passed(prefix + ": difference source audit distinguishes both saved records and historical/current comparisons with read-only detail navigation, keyboard focus and two-theme 200 percent layout");
+  await activate(report().getByRole("button", { name: "レポートをプレビュー", exact: true }));
+  const reportPreview = report().getByRole("region", { name: "関連レポートのプレビュー", exact: true });
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.fontSize = "200%"; }, theme);
+    await assertHorizontalFit();
+    for (const code of await reportPreview.locator('pre > code').all()) assert.ok(await code.evaluate(element => element.scrollWidth <= element.clientWidth + 1), "Inserted difference data and quote must wrap in ordinary report preview");
+  }
+  await page.evaluate(() => document.documentElement.style.fontSize = "");
+  await activate(report().getByRole("button", { name: "Markdownを編集", exact: true }));
+  await expect(editor()).toHaveValue(differenceBody);
+  await activate(report().getByRole("button", { name: "直前の差分挿入を取り消す", exact: true }));
+  await expect(editor()).toHaveValue(quotedBody);
+  await editor().evaluate(element => { element.focus(); element.setSelectionRange(0, 3); });
+  await openComparison(); await prepareDifference();
+  await activate(insertionPreview().getByRole("button", { name: "この差分を本文へ挿入", exact: true }));
+  const afterSecondInsert = await editor().inputValue();
+  await editor().fill(afterSecondInsert + "\n利用者の後続編集");
+  await expect(report().getByRole("button", { name: "直前の差分挿入を取り消す", exact: true })).toBeDisabled();
+  await expect(editor()).toHaveValue(afterSecondInsert + "\n利用者の後続編集");
+  await editor().fill(quotedBody);
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+  await passed(prefix + ": diff preview cancel and Escape preserve storage, explicit cursor insertion preserves quote and selection, exact undo cannot erase later edits, both themes 200 percent fit and keyboard focus return");
+  // P2: unknown reserved-prefix fences must not unlock the remainder of a tracked difference.
+  const damagedDifference = afterSecondInsert.replace("```calculator-memo-difference-v1", "```calculator-memo-difference-preview\n{}\n```\n\n保護対象😀文章\n\n```calculator-memo-difference-v1");
+  assert.notEqual(damagedDifference, afterSecondInsert);
+  await editor().fill(damagedDifference);
+  await expect(editor()).toHaveValue(damagedDifference);
+  const protectedStart = damagedDifference.indexOf("保護対象😀文章") + "保護対象😀".length;
+  const protectedEnd = protectedStart + 2;
+  const readProtectedSelection = () => editor().evaluate(element => [element.selectionStart, element.selectionEnd]);
+  const setProtectedSelection = async () => {
+    await editor().evaluate((element, selection) => { element.focus(); element.setSelectionRange(selection.start, selection.end); }, { start: protectedStart, end: protectedEnd });
+    assert.deepEqual(await readProtectedSelection(), [protectedStart, protectedEnd], "Protected-range selection must be established before opening an insertion dialog");
+  };
+  const assertProtectedDraft = async () => {
+    await expect(editor()).toHaveValue(damagedDifference);
+    assert.deepEqual(await editor().evaluate(element => [element.selectionStart, element.selectionEnd]), [protectedStart, protectedEnd]);
+    assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+    assert.deepEqual((await storage()).formulaReports.entries[0].evidence.confirmations, []);
+    await expect(report().getByRole("button", { name: "直前の差分挿入を取り消す", exact: true })).toBeDisabled();
+    await expect(report().getByRole("button", { name: "直前の引用を取り消す", exact: true })).toBeDisabled();
+    await expect(report().getByRole("region", { name: "比較差分の出典", exact: true })).not.toContainText("引用時の差分本文と追跡情報が一致しています");
+  };
+  await setProtectedSelection();
+  const quoteTrigger = report().getByRole("button", { name: "計算根拠を引用", exact: true });
+  await activate(quoteTrigger);
+  assert.deepEqual(await readProtectedSelection(), [protectedStart, protectedEnd], "Opening quote picker must preserve the protected textarea selection");
+  await picker().getByLabel("引用する保存済み計算記録", { exact: true }).selectOption(JSON.stringify([memo.id, record.id]));
+  await picker().getByLabel("引用するブロック", { exact: true }).selectOption("quote-result");
+  await activate(picker().getByRole("button", { name: "引用の挿入前プレビュー", exact: true }));
+  await activate(picker().getByRole("button", { name: "この引用を本文へ挿入", exact: true }));
+  await expect(picker()).toHaveCount(0); await expect(quoteTrigger).toBeFocused();
+  await expect(report().getByRole("alert").filter({ hasText: "比較差分" })).toBeVisible();
+  await assertProtectedDraft();
+  await setProtectedSelection(); await openComparison();
+  await activate(comparison().getByRole("button", { name: "差分をレポートに挿入", exact: true }));
+  await expect(insertionPreview()).toHaveCount(0);
+  await expect(comparison().getByRole("alert").filter({ hasText: "比較差分" })).toBeVisible();
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.fontSize = "200%"; }, theme);
+    await assertHorizontalFit();
+  }
+  await page.evaluate(() => document.documentElement.style.fontSize = "");
+  await assertProtectedDraft();
+  await activate(comparison().getByRole("button", { name: "比較表示を閉じる", exact: true }));
+  await expect(comparisonTrigger()).toBeFocused();
+  await assertProtectedDraft();
+  await editor().fill(quotedBody);
+  await passed(prefix + ": unknown intermediate difference fence rejects both insertion paths while preserving selection snapshots raw storage and confirmation history with focus return and two-theme 200 percent errors");
+  await openComparison();
+  await prepareDifference();
+  const changed = await storage();
+  changed.notes.find(item => item.id === memo.id).calculationEvidence.records[0].blocks[1].resultText = "changed saved display";
+  // Synthetic notification ordering is controlled here; real second-tab save is covered by the adjacent refresh scenario.
+  await page.evaluate(data => { const key = "calculation-memo:data"; const oldValue = localStorage.getItem(key); const newValue = JSON.stringify(data); localStorage.setItem(key, newValue); dispatchEvent(new StorageEvent("storage", { key, oldValue, newValue, storageArea: localStorage })); }, changed);
+  await expect(insertionPreview()).toHaveCount(0);
+  await expect(differences()).toHaveCount(0);
+  await expect(target()).toBeDisabled();
+  await expect(comparison().getByRole("alert").filter({ hasText: "根拠未照合" })).toBeVisible();
+  await expect(comparison().getByRole("button", { name: "差分をレポートに挿入", exact: true })).toBeDisabled();
+  await passed(prefix + ": diff preview is discarded on storage update and cannot insert until fresh target selection and generation");
+  await activate(comparison().getByRole("button", { name: "比較表示を閉じる", exact: true }));
+  await expect(tracking().getByRole("button", { name: "引用元の保存記録・ブロックを開く", exact: true })).toBeDisabled();
+  await expect(report().getByRole("button", { name: "レポートを保存", exact: true })).toBeDisabled();
+  await expect(editor()).toHaveValue(quotedBody);
+  await activate(report().getByText("根拠となる保存済み計算記録", { exact: true }));
+  await activate(report().getByRole("button", { name: "保存済み根拠を再取得", exact: true }));
+  await expect(tracking().getByRole("button", { name: "引用元の保存記録・ブロックを開く", exact: true })).toBeEnabled();
+  await expect(tracking().getByRole("status")).toContainText("変更");
+  await expect(editor()).toHaveValue(quotedBody);
+  assert.deepEqual(await storage(), changed);
+  await openComparison();
+  await expect(selectedDifference()).not.toContainText("changed saved display");
+  await activate(comparison().getByRole("button", { name: "比較用の保存原本を再取得", exact: true }));
+  await expect(target()).toHaveValue("");
+  await expect(differences()).toHaveCount(0);
+  await target().selectOption(targetKey);
+  await expect(selectedDifference()).toContainText("-0");
+  await activate(comparison().getByRole("button", { name: "比較表示を閉じる", exact: true }));
+  assert.deepEqual(await storage(), changed);
+  await passed(prefix + ": quote comparison hides stale results and requires explicit fresh selection while retaining the original embedded snapshot after source changes");
+  const missing = structuredClone(changed); missing.notes = missing.notes.filter(item => item.id !== memo.id);
+  await page.evaluate(data => localStorage.setItem("calculation-memo:data", JSON.stringify(data)), missing);
+  await activate(report().getByRole("button", { name: "保存済み根拠を再取得", exact: true }));
+  await expect(tracking().getByRole("button", { name: "引用元の保存記録・ブロックを開く", exact: true })).toBeDisabled();
+  await expect(editor()).toHaveValue(quotedBody);
+  assert.deepEqual(await storage(), missing);
+  await passed(prefix + ": quote storage notification disables stale source and save; explicit refresh detects changed and missing sources without overwriting quoted Markdown or storage");
+  await editor().fill(afterSecondInsert);
+  await page.evaluate(raw => localStorage.setItem("calculation-memo:data", raw), beforeView);
+  await activate(sourceTrigger());
+  await activate(sourceAudit().getByRole("button", { name: "差分出典の保存原本を再取得", exact: true }));
+  await activate(sourceAudit().getByRole("button", { name: "現在の出典同士を比較", exact: true }));
+  const changedForAudit = JSON.parse(beforeView);
+  changedForAudit.notes.find(item => item.id === memo.id).calculationEvidence.records[0].blocks[1].resultText = "source audit changed display";
+  await page.evaluate(data => { const key = "calculation-memo:data"; const oldValue = localStorage.getItem(key); const newValue = JSON.stringify(data); localStorage.setItem(key, newValue); dispatchEvent(new StorageEvent("storage", { key, oldValue, newValue, storageArea: localStorage })); }, changedForAudit);
+  await expect(page.getByRole("dialog", { name: "現在の出典の比較", exact: true })).toHaveCount(0);
+  await expect(sourceAudit().getByRole("alert").filter({ hasText: "根拠未照合" })).toBeVisible();
+  await expect(sourceAudit().getByRole("button", { name: "現在の出典同士を比較", exact: true })).toBeDisabled();
+  await expect(editor()).toHaveValue(afterSecondInsert);
+  await activate(sourceAudit().getByRole("button", { name: "差分出典の保存原本を再取得", exact: true }));
+  await expect(page.getByRole("dialog", { name: "現在の出典の比較", exact: true })).toHaveCount(0);
+  await expect(sourceAudit().getByRole("region", { name: "比較元の出典", exact: true })).toContainText("変更");
+  await activate(sourceAudit().getByRole("button", { name: "引用時点の比較を再確認", exact: true }));
+  await expect(page.getByRole("region", { name: "引用時点の比較差分", exact: true })).not.toContainText("source audit changed display");
+  await page.keyboard.press("Escape");
+  await activate(sourceAudit().getByRole("button", { name: "現在の出典同士を比較", exact: true }));
+  await expect(page.getByRole("region", { name: "現在の出典の比較差分", exact: true })).toContainText("source audit changed display");
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await storage(), changedForAudit);
+  await expect(editor()).toHaveValue(afterSecondInsert);
+  // Restore only the synthetic test source; the application never performs this write.
+  await page.evaluate(raw => localStorage.setItem("calculation-memo:data", raw), beforeView);
+  await activate(sourceAudit().getByRole("button", { name: "差分出典の保存原本を再取得", exact: true }));
+  await page.keyboard.press("Escape");
+  await expect(sourceTrigger()).toBeFocused();
+  await expect(editor()).toHaveValue(afterSecondInsert);
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+  await passed(prefix + ": source updates discard current comparison, explicit refresh separates changed current evidence from immutable insertion snapshots and leaves draft and raw history untouched");
+  // Report-wide inventory uses its own explicit acquisition and the actual draft.
+  const auditDialog = () => page.getByRole("dialog", { name: "レポート全体の根拠点検", exact: true });
+  const auditList = () => auditDialog().getByRole("list", { name: "本文順の根拠一覧", exact: true });
+  const auditEntry = () => report().getByRole("button", { name: "根拠点検", exact: true });
+  const auditTitle = "点検 | ` <script>タイトル</script> " + "長い点検タイトル".repeat(9);
+  await report().getByLabel("レポートタイトル", { exact: true }).fill(auditTitle);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async text => { window.__auditMarkdownCopy = text; } } }));
+  const copyAudit = async () => {
+    await activate(auditDialog().getByRole("button", { name: "点検結果をコピー", exact: true }));
+    await expect(auditDialog().getByRole("status").filter({ hasText: "点検結果をコピーしました" })).toBeVisible();
+    return page.evaluate(() => window.__auditMarkdownCopy);
+  };
+  await activate(auditEntry());
+  await expect(auditDialog()).toContainText("編集中の本文が対象");
+  await expect(auditList()).toContainText("未照合");
+  await expect(auditList().locator(":scope > li")).toHaveCount(2);
+  const uncheckedAudit = await copyAudit();
+  assert.ok(uncheckedAudit.includes("点検状態：未照合。"));
+  assert.ok(uncheckedAudit.includes("認識できた出現数：2件。見直し対象：2件。"));
+  assert.deepEqual([...uncheckedAudit.matchAll(/^### (\d+)\. (比較差分|固定引用)$/gm)].map(match => [match[1], match[2]]), [["1", "比較差分"], ["2", "固定引用"]], "Independent output preserves draft occurrence order rather than source-ID grouping");
+  assert.ok(!uncheckedAudit.includes("保存記録と一致"), "Unchecked export must not promote embedded snapshots to a matched source");
+  assert.ok(uncheckedAudit.includes(formula.id) && uncheckedAudit.includes(savedReport.id) && uncheckedAudit.includes(auditTitle), "Export identifies the actual draft including full unsafe-looking title");
+  assert.ok(uncheckedAudit.includes(record.id) && uncheckedAudit.includes(comparisonRecord.id), "Both verified source IDs are exported in full");
+  assert.ok(!uncheckedAudit.includes('"calculationEvidence"') && !uncheckedAudit.includes('"evaluator":"calculator-memo-v1"'), "Audit output is not a snapshot or full-document dump");
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+  await expect(editor()).toHaveValue(afterSecondInsert);
+  await passed(prefix + ": audit Markdown export identifies unsaved mixed evidence without implicit acquisition or storage writes and retains full source IDs and literal title");
+  await activate(auditDialog().getByRole("button", { name: "保存記録と照合", exact: true }));
+  await expect(auditDialog()).toContainText("出現 2件／見直し対象 0件");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.fontSize = "200%"; }, theme);
+    await assertHorizontalFit();
+  }
+  await page.evaluate(() => document.documentElement.style.fontSize = "");
+  const auditDetailTrigger = () => auditDialog().getByRole("button", { name: "根拠1の詳細", exact: true });
+  await auditDetailTrigger().focus(); await activate(auditDetailTrigger());
+  await expect(sourceAudit()).toContainText(record.id);
+  await page.keyboard.press("Escape"); await expect(auditDetailTrigger()).toBeFocused();
+  await auditDialog().getByLabel("表示する状態").selectOption("review");
+  await expect(auditList().locator(":scope > li")).toHaveCount(0);
+  const checkedAudit = await copyAudit();
+  assert.ok(checkedAudit.includes("認識できた出現数：2件。見直し対象：0件。"));
+  assert.ok(checkedAudit.includes("点検状態：照合済み"));
+  const auditAcquiredAt = checkedAudit.match(/^原本の観測取得日時（UTC、ISO 8601）：([^\n]+)$/m)?.[1];
+  assert.ok(auditAcquiredAt && Number.isFinite(Date.parse(auditAcquiredAt)), "Checked output records the existing acquisition time separately from export time");
+  assert.equal((checkedAudit.match(/保存記録と一致/g) || []).length, 3, "Export must retain all three source assessments while review filter displays no rows");
+  const auditDownloadPromise = page.waitForEvent("download");
+  await activate(auditDialog().getByRole("button", { name: "点検結果を.md出力", exact: true }));
+  const auditDownload = await auditDownloadPromise;
+  const downloadedAudit = await readFile(await auditDownload.path(), "utf8");
+  assert.ok(auditDownload.suggestedFilename().endsWith(".md") && !/[<>:"/\\|?*]/.test(auditDownload.suggestedFilename()), "Audit download uses a safe filename");
+  // Only the independent output timestamp may differ between two explicit exports.
+  const normalizeAuditOutputTime = text => text.replace(/^出力日時（UTC、ISO 8601）：[^\n]+$/m, "出力日時（UTC、ISO 8601）：<export-time>");
+  assert.equal(normalizeAuditOutputTime(downloadedAudit), normalizeAuditOutputTime(checkedAudit));
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error("synthetic audit clipboard refusal"); }; });
+  await activate(auditDialog().getByRole("button", { name: "点検結果をコピー", exact: true }));
+  await expect(auditDialog().getByRole("alert").filter({ hasText: "点検結果のコピーに失敗しました" })).toBeVisible();
+  await expect(auditDialog().getByRole("status").filter({ hasText: "点検結果をコピーしました" })).toHaveCount(0);
+  const manualAudit = auditDialog().getByLabel("点検結果Markdown全文（手動コピー用）", { exact: true });
+  await expect(manualAudit).toHaveAttribute("readonly", "");
+  assert.equal(normalizeAuditOutputTime(await manualAudit.inputValue()), normalizeAuditOutputTime(checkedAudit));
+  await manualAudit.focus();
+  assert.deepEqual(await manualAudit.evaluate(element => [element.selectionStart, element.selectionEnd]), [0, (await manualAudit.inputValue()).length], "Manual recovery selects the complete output, not a truncated preview");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.style.fontSize = "200%"; }, theme);
+    await assertHorizontalFit();
+    assert.ok(await manualAudit.evaluate(element => element.scrollWidth <= element.clientWidth + 1), "Full Markdown manual-copy field wraps long IDs and titles");
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; navigator.clipboard.writeText = async text => { window.__auditMarkdownCopy = text; }; });
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+  await expect(editor()).toHaveValue(afterSecondInsert);
+  await passed(prefix + ": all-item audit copy and downloaded Markdown agree despite empty filter; copy refusal provides complete readonly recovery with both themes 200 percent and no persistence");
+  await auditDialog().getByLabel("表示する状態").selectOption("all");
+  await activate(auditDialog().getByRole("button", { name: "根拠2の本文へ移動", exact: true }));
+  await expect(auditDialog()).toHaveCount(0); await expect(editor()).toBeFocused();
+  const selection = await editor().evaluate(element => element.value.slice(element.selectionStart, element.selectionEnd));
+  const quoteBegin = quotedBody.indexOf("```text");
+  const quoteMetadata = quotedBody.indexOf("```calculator-memo-evidence-v1");
+  const quoteEnd = quotedBody.indexOf("\n```", quoteMetadata) + 4;
+  assert.equal(selection, quotedBody.slice(quoteBegin, quoteEnd), "Audit selects the exact citation, excluding surrounding prose");
+  await expect(editor()).toHaveValue(afterSecondInsert);
+  assert.equal(await page.evaluate(() => localStorage.getItem("calculation-memo:data")), beforeView);
+  await passed(prefix + ": report-wide evidence audit explicitly checks one saved generation, lists mixed draft evidence in body order, filters per occurrence, navigates exact source ranges and preserves raw snapshots with both themes 200 percent and focus return");
+  await activate(auditEntry()); await activate(auditDetailTrigger());
+  const secondTab = await context.newPage();
+  try {
+    await secondTab.goto(base);
+    await secondTab.evaluate(data => localStorage.setItem("calculation-memo:data", JSON.stringify(data)), changedForAudit);
+    await expect(sourceAudit()).toHaveCount(0);
+    await expect(auditList()).toContainText("未照合");
+    await expect(auditList()).not.toContainText("保存記録と一致");
+    const staleAudit = await copyAudit();
+    assert.ok(staleAudit.includes("失効") && staleAudit.includes("未照合"), "Real other-tab update exports an explicit expired assessment");
+    assert.ok(!staleAudit.includes(auditAcquiredAt), "Expired output must not reuse the prior acquisition time as a valid current observation");
+    assert.ok(staleAudit.includes("認識できた出現数：2件。見直し対象：2件。"));
+    assert.ok(!staleAudit.includes("保存記録と一致"), "No old matched state survives into an expired export");
+    assert.ok(staleAudit.includes(record.id) && staleAudit.includes(comparisonRecord.id), "Expired source assessment still identifies the fixed references without substituting current values");
+    assert.deepEqual(await storage(), changedForAudit);
+    await expect(editor()).toHaveValue(afterSecondInsert);
+    await activate(auditDialog().getByRole("button", { name: "保存記録と照合", exact: true }));
+    await expect(auditList()).toContainText("保存記録の変更");
+    await activate(auditDetailTrigger());
+    await activate(sourceAudit().getByRole("button", { name: "引用時点の比較を再確認", exact: true }));
+    await expect(page.getByRole("region", { name: "引用時点の比較差分", exact: true })).not.toContainText("source audit changed display");
+    await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    await activate(auditDialog().getByRole("button", { name: "根拠点検を閉じる", exact: true }));
+    await expect(auditEntry()).toBeFocused();
+    await expect(editor()).toHaveValue(afterSecondInsert); assert.deepEqual(await storage(), changedForAudit);
+  } finally { await secondTab.close(); }
+  await passed(prefix + ": real second-tab storage update invalidates report-wide audit results and details, explicit reacquisition detects change without replacing fixed snapshots or saving edited report and history");
+  await page.evaluate(data => localStorage.setItem("calculation-memo:data", JSON.stringify(data)), original);
+  await page.reload();
 }
 
 async function exerciseFormulaStatusFilters(prefix) {
@@ -834,6 +1491,20 @@ async function exerciseHeader(prefix) {
   }
   await passed(prefix + ": header text/targets contained, guide open/category/scroll/close, theme change, sticky reopen");
 }
+function assertCalculatorScrollLayout(before, scrolled, notesProbe) {
+  assert.equal(scrolled.scrollY, 250, "Stress fixture must actually scroll");
+  if (scrolled.width <= 1080) {
+    assert.equal(scrolled.position, "static", "Two-column layout must not stick the calculator over the next notes row");
+    assert.ok(Math.abs(scrolled.calculatorTop + scrolled.scrollY - before.calculatorTop) <= 1, "Natural-flow calculator must keep its document position while scrolling");
+    assert.ok(scrolled.notesTop >= scrolled.calculatorBottom - 1, "Notes row must remain below the calculator without overlap");
+    assert.equal(notesProbe.hit, true, "Notes create button center must not be covered by the calculator or header");
+    assert.equal(notesProbe.enabled, true, "Notes create button must remain enabled");
+    assert.equal(notesProbe.inViewport, true, "Notes create button must be reachable after scrolling");
+  } else {
+    assert.equal(scrolled.position, "sticky", "Three-column desktop retains sticky calculator positioning");
+    assert.ok(Math.abs(scrolled.gap - 28) <= 1, "Desktop sticky gap must track both header growth and shrink");
+  }
+}
 async function exerciseStickyOffset(prefix) {
   // Text-size stress on the real app, not a claim about native browser text zoom.
   // Give the sticky element enough parent scroll range without changing app data.
@@ -852,17 +1523,35 @@ async function exerciseStickyOffset(prefix) {
           }).map((element) => parseFloat(getComputedStyle(element).fontSize) * factor);
           elements.forEach((element, index) => { element.style.fontSize = sizes[index] + "px"; });
         }, scale);
-        await page.evaluate(() => scrollTo({ top: 250, behavior: "instant" }));
         const measure = () => page.evaluate(() => {
           const header = document.querySelector(".topbar").getBoundingClientRect();
-          const calculator = document.querySelector(".calculator-column").getBoundingClientRect();
-          return { width: innerWidth, scrollY, headerBottom: header.bottom, calculatorTop: calculator.top, gap: calculator.top - header.bottom };
+          const element = document.querySelector(".calculator-column");
+          const calculator = element.getBoundingClientRect();
+          const notes = document.querySelector("#notes-panel").getBoundingClientRect();
+          return { width: innerWidth, scrollY, position: getComputedStyle(element).position,
+            headerBottom: header.bottom, calculatorTop: calculator.top, calculatorBottom: calculator.bottom,
+            notesTop: notes.top, gap: calculator.top - header.bottom };
         });
-        await expect.poll(async () => Math.abs((await measure()).gap - 28), { message: "Sticky gap must track both header growth and shrink" }).toBeLessThanOrEqual(1);
+        await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+        const beforeScroll = await measure();
+        await page.evaluate(() => scrollTo({ top: 250, behavior: "instant" }));
+        if (width > 1080) await expect.poll(async () => Math.abs((await measure()).gap - 28), { message: "Desktop sticky gap must track both header growth and shrink" }).toBeLessThanOrEqual(1);
         const geometry = await measure();
-        assert.equal(geometry.scrollY, 250, "Stress fixture must actually scroll");
-        activeScenarioRecord.stickyGeometry.push({ scale, ...geometry });
+        // Keep the original screenshot/geometry checkpoint and scrolled view.
         if (width === 721) await screenshot(prefix + "-sticky-721px-text-" + scale * 100 + "pct", width, false);
+        let notesProbe = null;
+        if (width <= 1080) {
+          const create = page.locator("#notes-panel").getByRole("button", { name: "＋ 新規作成", exact: true });
+          await create.scrollIntoViewIfNeeded();
+          await expect(create).toBeEnabled(); await expect(create).toBeInViewport();
+          notesProbe = await create.evaluate(element => {
+            const r = element.getBoundingClientRect(), target = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return { hit: element === target || element.contains(target), enabled: !element.disabled,
+              inViewport: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, scrollY };
+          });
+        }
+        assertCalculatorScrollLayout(beforeScroll, geometry, notesProbe);
+        activeScenarioRecord.stickyGeometry.push({ scale, ...geometry, notesProbe });
         await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
         assert.ok((await measure()).gap >= 27, "Calculator must also clear header before scrolling");
       }
@@ -873,17 +1562,26 @@ async function exerciseStickyOffset(prefix) {
     await page.setViewportSize({ width: currentScenario.width, height: currentScenario.height });
     await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   }
-  await passed(prefix + ": real-app sticky offset follows header growth/shrink at 721/800/1365px and 200/100% text sizes");
+  await passed(prefix + ": real-app 721/800px natural flow keeps notes reachable while 1365px sticky offset tracks header growth/shrink at 200/100% text sizes");
 }
 let stageStarted = performance.now();
-async function stage(name) { metadata.timings.stages.push({ name: metadata.stage, durationMs: performance.now() - stageStarted }); stageStarted = performance.now(); metadata.stage = name; await persist(); }
+async function stage(name) {
+  const endMs = performance.now();
+  metadata.timings.stages.push({ name: metadata.stage, scenario: selected.id, startMs: stageStarted, endMs, durationMs: endMs - stageStarted });
+  stageStarted = endMs; metadata.stage = name;
+  const observation = { stage: name, monotonicMs: endMs, ...runtimeResources() };
+  (metadata.resourcesByStage ||= []).push(observation);
+  const persistStarted = performance.now();
+  await persist();
+  observation.persistDurationMs = performance.now() - persistStarted;
+}
 async function passed(name) { metadata.checks.push(name); console.log("PASS:", name); await persist(); }
 async function screenshot(name, expectedWidth = currentScenario.width, fullPage = true, overlayTop = false) {
   const checkpointStarted = performance.now();
   await assertHorizontalFit(expectedWidth);
   const geometryMs = performance.now() - checkpointStarted;
   const suffix = name.slice(currentScenario.id.length);
-  const retained = /^(?:-header|-guide|-formula-library-controls|-basic-math-domain-error|-variables-dark-result-stress|-reference-dark-enlarged-picker|-default-id-unrelated-rollback|-diagnostics-independent-causes|-diagnostics-dark-enlarged|-graph-selected-card|-graph-error-detail|-graph-dark-enlarged-selection|-graph-limit-fallback|-graph-trial-comparison|-trial-success|-trial-failure|-trial-dark-enlarged-delta|-protected-dark-large-text|-normal-memos-after-repair)$/.test(suffix);
+  const retained = /^(?:-header|-guide|-formula-library-controls|-basic-math-domain-error|-variables-dark-result-stress|-reference-dark-enlarged-picker|-default-id-unrelated-rollback|-diagnostics-independent-causes|-diagnostics-dark-enlarged|-graph-selected-card|-graph-error-detail|-graph-dark-enlarged-selection|-graph-limit-fallback|-graph-trial-comparison|-trial-success|-trial-failure|-trial-dark-enlarged-delta|-protected-dark-large-text|-normal-memos-after-repair|-comparison-material-preview|-comparison-source-detail|-audit-roundtrip-target)$/.test(suffix);
   metadata.screenshotCheckpoints.push({ name, horizontalFit: "passed", retained });
   if (!retained) { metadata.timings.screenshots.push({ name, captured: false, geometryMs, captureMs: 0, durationMs: performance.now() - checkpointStarted }); return; }
   // Test-only visual label, removed immediately after capture; not an app feature.
@@ -3251,6 +3949,7 @@ async function exercise(scenario) {
   await stage(prefix + ": browser-context");
   browserErrors = [];
   context = await browser.newContext({ viewport: { width, height }, isMobile, hasTouch, deviceScaleFactor, locale: "ja-JP", timezoneId: "Asia/Tokyo", colorScheme: "light", serviceWorkers: "block" });
+  verifyBrowserSource = captureBrowserSource(context, { origin, directory: "dist-pages", condition: selected.id });
   await context.route("**/*", (route) => {
     if (new URL(route.request().url()).origin !== origin) {
       browserErrors.push({ type: "blocked-external-request", url: route.request().url() });
@@ -3644,6 +4343,23 @@ async function exercise(scenario) {
   await exerciseVariables(prefix);
   await exerciseFormulaLibrary(prefix);
   await exerciseFormulaReports(prefix);
+  await exerciseFormulaQuotes(prefix);
+  await stage(prefix + ": formula-audit-storage");
+  await exerciseAuditStorage({ page, context, base, expect, passed, prefix, assertHorizontalFit });
+  await stage(prefix + ": formula-audit-fixed-record");
+  await exerciseAuditFixedRecord({ page, context, base, expect, passed, prefix, assertHorizontalFit, activate });
+  await stage(prefix + ": formula-audit-record-comparison");
+  await exerciseAuditRecordComparison({ page, context, base, expect, passed, prefix, assertHorizontalFit, activate });
+  await stage(prefix + ": formula-audit-comparison-insertion");
+  await exerciseAuditComparisonInsertion({ page, context, base, expect, passed, prefix, assertHorizontalFit, activate, screenshot });
+  await stage(prefix + ": formula-audit-comparison-navigation");
+  await exerciseAuditComparisonNavigation({ page, context, base, expect, passed, prefix, assertHorizontalFit, activate, screenshot });
+  await stage(prefix + ": formula-audit-roundtrip-navigation");
+  await exerciseAuditRoundtripNavigation({ page, context, base, expect, passed, prefix, assertHorizontalFit, activate, screenshot });
+  await stage(prefix + ": formula-audit-item-navigation");
+  await exerciseAuditItemNavigation({ page, base, expect, passed, prefix, assertHorizontalFit, activate });
+  await stage(prefix + ": formula-audit-body-item-navigation");
+  await exerciseAuditBodyItemNavigation({ page, context, base, expect, passed, prefix, assertHorizontalFit, activate });
   await exerciseFormulaStatusFilters(prefix);
   await exerciseFormulaDetailRefresh(prefix);
   await exerciseFormulaTimeline(prefix);
@@ -3667,6 +4383,7 @@ async function exercise(scenario) {
   await context.tracing.stop(); // Keep pre-failure history while running; do not compress/export successful traces.
   metadata.timings.trace.push({ operation: "stop-discard-success", durationMs: performance.now() - traceStop });
   record.status = "passed"; record.finishedAt = new Date().toISOString();
+  await verifyBrowserSource();
   await context.close(); context = null; page = null;
 }
 try {
@@ -3735,6 +4452,7 @@ try {
   }
   if (log) log.end();
   metadata.finishedAt = new Date().toISOString();
+  metadata.resourcesAtEnd = runtimeResources();
   metadata.timings.stages.push({ name: metadata.stage, durationMs: performance.now() - stageStarted });
   await persist();
 }

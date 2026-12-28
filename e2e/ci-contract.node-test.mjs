@@ -61,7 +61,7 @@ for (const [id, binary] of [['unit', 'npm'], ['normal_build', 'npm'], ['pages_bu
 }
 
 test('workflow retains strict failure, exact HEAD, timeout and artifact contracts', () => {
-  assert.match(workflow, /name: Checks and Chromium GUI/);
+  assert.match(workflow, /name: Checks and build contracts/);
   assert.match(workflow, /timeout-minutes: 30/);
   assert.match(workflow, /ref: \$\{\{ github.event.pull_request.head.sha \}\}/);
   assert.match(workflow, /persist-credentials: false/);
@@ -99,17 +99,17 @@ const { validateCoverage } = await import('./ci-contract.mjs');
 const { scenarios } = await import('./scenario-config.mjs');
 const sha = 'a'.repeat(40);
 function completedContexts() {
-  const counts = [116, 115, 116, 116, 116, 117], checkpointCounts = [95, 93, 93, 93, 93, 95];
+  const counts = [189, 188, 189, 189, 189, 190], checkpointCounts = [100, 98, 98, 98, 98, 100];
   return scenarios.map((scenario, index) => ({
     status: 'passed', sha, expectedSha: sha,
     servedIdentity: { sha, branch: 'synthetic-contract', run: 'local-contract', attempt: '1' },
-    scenarios: [{ ...scenario, status: 'passed', ...(scenario.hasTouch ? { touchActivations: 907 } : {}) }],
+    scenarios: [{ ...scenario, status: 'passed', ...(scenario.hasTouch ? { touchActivations: 1344 } : {}) }],
     errors: [], checks: Array.from({ length: counts[index] }, (_, i) => scenario.id + ': synthetic acceptance ' + i),
     screenshotCheckpoints: Array.from({ length: checkpointCounts[index] }, (_, i) => ({ name: scenario.id + '-synthetic-' + i, horizontalFit: 'passed' })),
   }));
 }
-test('complete six-context contract preserves 696 checks and 562 geometry checkpoints', () => {
-  assert.deepEqual(validateCoverage(completedContexts(), sha), { contexts: 6, checks: 696, horizontalCheckpoints: 562 });
+test('complete six-context contract preserves 1128 prior checks plus 6 Backspace checks and 592 geometry checkpoints', () => {
+  assert.deepEqual(validateCoverage(completedContexts(), sha), { contexts: 6, checks: 1134, horizontalCheckpoints: 592 });
 });
 const mutations = {
   'one scenario never ran': records => records.pop(),
@@ -120,12 +120,20 @@ const mutations = {
   'expected SHA mismatch': records => { records[0].expectedSha = 'b'.repeat(40); },
   'served SHA mismatch': records => { records[0].servedIdentity.sha = 'b'.repeat(40); },
   'incorrect mobile environment': records => { records[2].scenarios[0].hasTouch = false; },
+  'entire new fixed-insertion coverage absent': records => { for (const record of records) record.checks.splice(-8); },
+  'legacy touch count without fixed-insertion operations': records => { records[2].scenarios[0].touchActivations = 1101; },
+  'new body-item-navigation coverage omitted': records => { for (const record of records) record.checks.splice(-6); },
+  'legacy touch count without body navigation': records => { records[2].scenarios[0].touchActivations = 1306; },
+  'new item-navigation group omitted': records => { for (const record of records) record.checks.splice(-6); },
+  'old touch count omits item-navigation operations': records => { records[2].scenarios[0].touchActivations = 1270; },
+  'new Backspace acceptance omitted in all six contexts': records => { for (const record of records) record.checks.pop(); },
   'acceptance check missing': records => { records[0].checks.pop(); },
   'duplicate acceptance check': records => { records[0].checks[1] = records[0].checks[0]; },
   'check from another context': records => { records[0].checks[0] = records[1].checks[0]; },
   'duplicate geometry checkpoint': records => { records[0].screenshotCheckpoints[1] = records[0].screenshotCheckpoints[0]; },
   'geometry checkpoint missing': records => { records[0].screenshotCheckpoints.pop(); },
   'geometry checkpoint failed': records => { records[0].screenshotCheckpoints[0].horizontalFit = 'failed'; },
+  'old touch count omits seven explicit UNKNOWN recovery actions': records => { records[2].scenarios[0].touchActivations = 1337; },
   'touch activation omitted': records => { records[2].scenarios[0].touchActivations--; },
   'runtime or network error': records => { records[0].errors.push({ type: 'blocked-external-request' }); },
 };
@@ -234,15 +242,49 @@ test('OS and browser acquisition have separate bounded budgets without dependenc
   assert.ok(workflow.indexOf('id: os_install') < workflow.indexOf('id: browser_install'));
   for (const id of ['apt_config', 'os_install', 'browser_install', 'gui']) assert.doesNotMatch(stepWithId(id), /if: always|continue-on-error/);
 });
-test('bounded acquisition timeout fails and preserves its stage log and timing', async () => {
+for (const startupDelayMs of [0, 200]) test(`bounded acquisition timeout fails and preserves its stage log and timing (startup ${startupDelayMs}ms)`, async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'calculator-ci-timeout-'));
   try {
     await prepareStageWrapper(cwd);
-    const result = spawnSync(process.execPath, ['e2e/run-stage.mjs', 'os-install', 'timeout', '--verbose', '--kill-after=0.2s', '0.1s', process.execPath, '-e', 'console.log("synthetic stalled acquisition"); require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit" }); setInterval(() => {}, 1000)'], { cwd, encoding: 'utf8', timeout: 5000 });
+    // Node preparation has a separate finite outer budget. Keep GNU timeout's
+    // original 100 ms active-work budget and its process-group termination.
+    // The controlled preload is the same startup-delay input used by the RED
+    // probe: under the old timeout it could prevent the first marker entirely.
+    await writeFile(join(cwd, 'startup-delay.cjs'), `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${startupDelayMs});`);
+    await writeFile(join(cwd, 'stalled-acquisition.sh'), `#!/bin/sh
+trap 'wait "$child"; exit 143' TERM
+sleep 60 &
+child=$!
+printf '%s %s\\n' "$$" "$child" > acquisition-pids.txt
+printf '%s\\n' 'synthetic stalled acquisition'
+wait "$child"
+`);
+    await writeFile(join(cwd, 'prepared-acquisition.cjs'), `
+      const { spawnSync } = require('node:child_process');
+      console.log('synthetic preparation ready');
+      const result = spawnSync('timeout', ['--verbose', '--kill-after=0.2s', '0.1s',
+        'sh', 'stalled-acquisition.sh'], { stdio: 'inherit', timeout: 2000 });
+      if (result.error) { console.error(result.error); process.exit(1); }
+      console.log('synthetic timeout closed ' + result.status);
+      process.exit(result.status ?? 1);
+    `);
+    const result = spawnSync(process.execPath, ['e2e/run-stage.mjs', 'os-install',
+      process.execPath, '--require', './startup-delay.cjs', 'prepared-acquisition.cjs'], { cwd, encoding: 'utf8', timeout: 5000 });
+    assert.equal(result.error, undefined, 'outer watchdog must not be the source of failure');
     assert.equal(result.status, 124);
     const timing = JSON.parse(await readFile(join(cwd, 'gui-evidence/os-install-timing.json'), 'utf8'));
     assert.equal(timing.status, 'failed'); assert.equal(timing.exitCode, 124);
-    assert.match(await readFile(join(cwd, 'gui-evidence/os-install.log'), 'utf8'), /synthetic stalled acquisition/);
+    assert.ok(timing.durationMs >= startupDelayMs, 'preparation remains inside the recorded total duration');
+    const log = await readFile(join(cwd, 'gui-evidence/os-install.log'), 'utf8');
+    assert.match(log, /synthetic preparation ready[\s\S]*synthetic stalled acquisition[\s\S]*synthetic timeout closed 124/);
+    assert.match(log, /sending signal TERM/);
+    const pids = (await readFile(join(cwd, 'acquisition-pids.txt'), 'utf8')).trim().split(/\s+/).map(Number);
+    assert.equal(pids.length, 2);
+    assert.equal(new Set(pids).size, 2);
+    for (const pid of pids) {
+      assert.ok(Number.isInteger(pid) && pid > 1);
+      assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, 'timed-out command and descendant must have exited and been reaped');
+    }
   } finally { await rm(cwd, { recursive: true, force: true }); }
 });
 
@@ -253,4 +295,36 @@ test('official hosted-runner mirror+file indirection preserves signed source sem
   const security = source.replace('noble noble-updates noble-backports', 'noble-security');
   assert.equal(rewriteUbuntuSources(security, 'sources').text, security.replace('mirror+file:/etc/apt/apt-mirrors.txt', 'https://security.ubuntu.com/ubuntu'));
   assert.throws(() => rewriteUbuntuSources(source.replace('apt-mirrors.txt', 'unknown-mirrors.txt'), 'sources'));
+});
+
+test('resource evidence separates Node usage from visible browser descendants', async () => {
+  const { runtimeResources } = await import('./runtime-resources.mjs');
+  const resource = runtimeResources();
+  assert.ok(resource.nodeProcessUsage);
+  assert.match(resource.interpretation, /excludes browser child usage/);
+  if (process.platform === 'linux' && !resource.processTree.unavailable) {
+    const rootProcess = resource.processTree.processes.find(item => item.pid === process.pid);
+    assert.ok(rootProcess);
+    assert.ok(rootProcess.userCpuTicks >= 0 && rootProcess.systemCpuTicks >= 0);
+    assert.ok(rootProcess.residentKiB === null || (Number.isFinite(rootProcess.residentKiB) && rootProcess.residentKiB >= 0));
+    assert.match(resource.processTree.scope, /raw clock ticks/);
+  }
+});
+
+test('activation timing preserves real input and touch observation while splitting dispatch costs', async () => {
+  const source = await readFile(join(root, 'e2e/scenario.mjs'), 'utf8');
+  const activate = source.slice(source.indexOf('async function activate('), source.indexOf('async function assertHorizontalFit('));
+  for (const contract of ['await locator.tap()', 'await locator.click()', 'toBeGreaterThan(before)', 'timing.dispatchStartMs', 'timing.dispatchEndMs', 'timing.touchObservedMs', 'timing.endMs', 'performance.now()']) assert.ok(activate.includes(contract), contract);
+  assert.ok(!activate.includes('force: true'));
+  assert.ok(!activate.includes('waitForTimeout'));
+});
+
+test('optional npm cache cannot consume post-verification budget; locked installs remain mandatory', () => {
+  const node = stepWithId('node');
+  assert.match(node, /node-version: 22\.13\.0/);
+  assert.match(node, /package-manager-cache: false/);
+  assert.doesNotMatch(node, /^\s+cache:\s*\S/m);
+  assert.doesNotMatch(node, /cache-dependency-path:/);
+  assert.match(runFor('app_install'), /npm ci --ignore-scripts/);
+  assert.match(runFor('gui_install'), /npm ci --prefix e2e --ignore-scripts/);
 });
