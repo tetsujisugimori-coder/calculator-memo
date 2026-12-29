@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { scenarios } from './scenario-config.mjs';
-const counts = [188, 187, 188, 188, 188, 189];
+const counts = [189, 188, 189, 189, 189, 190];
 const checkpoints = [100, 98, 98, 98, 98, 100];
 /** Validate before a successful worker discards its live trace, and again when aggregating. */
 export function validateScenarioCoverage(record, expectedSha, requireSuccess = true) {

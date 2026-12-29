@@ -46,7 +46,7 @@ export async function collectFormalGui(root, { sha, run, attempt, checksResult =
     workers.push({ id: scenario.id, status: record.status, checks: record.checks?.length, geometry: record.screenshotCheckpoints?.length, png: imageFiles.length, durationMs: single.durationMs });
   }
   const coverage = validateCoverage(records, sha);
-  assert.deepEqual(coverage, { contexts: 6, checks: 1128, horizontalCheckpoints: 592 }, 'Original assertions/geometry cannot be reduced');
+  assert.deepEqual(coverage, { contexts: 6, checks: 1134, horizontalCheckpoints: 592 }, 'Original assertions/geometry cannot be reduced');
   assert.equal(pngs, 132, 'Full original screenshot artifact count must be retained');
   return { status: 'passed', mode: 'six-independent-jobs', sha, run, attempt: String(attempt), coverage, pngs, workers };
 }
@@ -72,7 +72,7 @@ if (invokedDirectly) {
         'Result: **' + result.status + '**\n\n' +
         'SHA: `' + (result.sha || 'unknown') + '`\n\n' +
         'Completed: ' + (result.coverage?.contexts ?? 'UNKNOWN') + '/6; checks ' + (result.coverage?.checks ?? 'UNKNOWN') +
-        '/1128; geometry ' + (result.coverage?.horizontalCheckpoints ?? 'UNKNOWN') +
+        '/1134; geometry ' + (result.coverage?.horizontalCheckpoints ?? 'UNKNOWN') +
         '/592; PNG ' + (result.pngs ?? 'UNKNOWN') + '/132.\n\n' +
         'Historical fixed-B 5/6 evidence is not modified. Failure, cancellation and missing artifacts remain unverified.\n';
       await writeFile(process.env.GITHUB_STEP_SUMMARY, summary, { flag: 'a' });

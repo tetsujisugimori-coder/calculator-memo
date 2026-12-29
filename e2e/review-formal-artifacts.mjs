@@ -10,12 +10,12 @@ import { inflateSync } from 'node:zlib';
 
 // Fixed regression contract, independently transcribed from the accepted six conditions.
 const CONDITIONS = [
-  { id: 'chromium-desktop-1365px', engine: 'chromium', width: 1365, height: 1000, isMobile: false, hasTouch: false, deviceScaleFactor: 1, checks: 188, geometry: 100 },
-  { id: 'chromium-narrow-390px', engine: 'chromium', width: 390, height: 1000, isMobile: false, hasTouch: false, deviceScaleFactor: 1, checks: 187, geometry: 98 },
-  { id: 'chromium-mobile-390px', engine: 'chromium', width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 3, checks: 188, geometry: 98 },
-  { id: 'chromium-mobile-375px', engine: 'chromium', width: 375, height: 667, isMobile: true, hasTouch: true, deviceScaleFactor: 2, checks: 188, geometry: 98 },
-  { id: 'webkit-mobile-390px', engine: 'webkit', width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 3, checks: 188, geometry: 98 },
-  { id: 'webkit-mobile-375px', engine: 'webkit', width: 375, height: 667, isMobile: true, hasTouch: true, deviceScaleFactor: 2, checks: 189, geometry: 100 },
+  { id: 'chromium-desktop-1365px', engine: 'chromium', width: 1365, height: 1000, isMobile: false, hasTouch: false, deviceScaleFactor: 1, checks: 189, geometry: 100 },
+  { id: 'chromium-narrow-390px', engine: 'chromium', width: 390, height: 1000, isMobile: false, hasTouch: false, deviceScaleFactor: 1, checks: 188, geometry: 98 },
+  { id: 'chromium-mobile-390px', engine: 'chromium', width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 3, checks: 189, geometry: 98 },
+  { id: 'chromium-mobile-375px', engine: 'chromium', width: 375, height: 667, isMobile: true, hasTouch: true, deviceScaleFactor: 2, checks: 189, geometry: 98 },
+  { id: 'webkit-mobile-390px', engine: 'webkit', width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 3, checks: 189, geometry: 98 },
+  { id: 'webkit-mobile-375px', engine: 'webkit', width: 375, height: 667, isMobile: true, hasTouch: true, deviceScaleFactor: 2, checks: 190, geometry: 100 },
 ];
 const PNG_SUFFIXES = [
   'header', 'guide', 'formula-library-controls', 'basic-math-domain-error', 'variables-dark-result-stress',
@@ -152,7 +152,7 @@ export async function auditFormalArtifacts(root, officialFile, expected) {
   }
   const totals = { contexts: manifest.conditions.length, checks: manifest.conditions.reduce((n, c) => n + c.checks, 0),
     horizontalCheckpoints: manifest.conditions.reduce((n, c) => n + c.geometry, 0), pngs: manifest.conditions.reduce((n, c) => n + c.pngCount, 0) };
-  assert.deepEqual(totals, { contexts: 6, checks: 1128, horizontalCheckpoints: 592, pngs: 132 });
+  assert.deepEqual(totals, { contexts: 6, checks: 1134, horizontalCheckpoints: 592, pngs: 132 });
   const officialBytes = await readFile(officialFile), official = JSON.parse(officialBytes);
   identity(official, expected, 'official aggregate'); assert.equal(official.status, 'passed'); assert.equal(official.mode, 'six-independent-jobs');
   assert.deepEqual(official.coverage, { contexts: totals.contexts, checks: totals.checks, horizontalCheckpoints: totals.horizontalCheckpoints });
@@ -187,7 +187,7 @@ async function main() {
   } catch (error) { result = { status: 'failed', sha: process.env.EXPECTED_SHA, run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT, error: error.stack || String(error) }; process.exitCode = 1; console.error(error); }
   await writeFile(join(out, 'manifest.json'), JSON.stringify(result, null, 2) + '\n');
   if (process.env.GITHUB_STEP_SUMMARY) await writeFile(process.env.GITHUB_STEP_SUMMARY,
-    `## Independent original artifact audit\n\nResult: **${result.status}**; SHA: ${result.sha}; run/attempt: ${result.run}/${result.attempt}.\n\nOriginal files independently inspected: ${result.totals?.contexts ?? 'UNKNOWN'}/6 contexts, ${result.totals?.checks ?? 'UNKNOWN'}/1128 checks, ${result.totals?.horizontalCheckpoints ?? 'UNKNOWN'}/592 geometry, ${result.totals?.pngs ?? 'UNKNOWN'}/132 PNG. Full per-file SHA256 manifest is in the audit artifact. This is an artifact audit, not a new browser execution or human image review.\n`, { flag: 'a' });
+    `## Independent original artifact audit\n\nResult: **${result.status}**; SHA: ${result.sha}; run/attempt: ${result.run}/${result.attempt}.\n\nOriginal files independently inspected: ${result.totals?.contexts ?? 'UNKNOWN'}/6 contexts, ${result.totals?.checks ?? 'UNKNOWN'}/1134 checks, ${result.totals?.horizontalCheckpoints ?? 'UNKNOWN'}/592 geometry, ${result.totals?.pngs ?? 'UNKNOWN'}/132 PNG. Full per-file SHA256 manifest is in the audit artifact. This is an artifact audit, not a new browser execution or human image review.\n`, { flag: 'a' });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

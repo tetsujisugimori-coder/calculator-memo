@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const sha = 'a'.repeat(40);
 const run = 'synthetic-42', attempt = '1';
 const options = { sha, run, attempt, checksResult: 'success', matrixResult: 'success' };
-const counts = [188, 187, 188, 188, 188, 189];
+const counts = [189, 188, 189, 189, 189, 190];
 const geometry = [100, 98, 98, 98, 98, 100];
 function artifactFolder(folder, scenario) { return join(folder, 'formal-gui-' + sha + '-' + attempt + '-' + scenario.id); }
 function recordFor(scenario, i) {
@@ -63,10 +63,10 @@ test('the matrix is exactly the six immutable scenario IDs, with no fail-fast or
   assert.match(workflow, /merge-multiple: false/);
   assert.ok(!workflow.split('\n  checks:\n')[1].split('\n  formal_scenario:\n')[0].includes('e2e/smoke.mjs'), 'Former 3-worker suite is not on the mandatory branch gate');
 });
-test('six distinct successful jobs preserve all 1128 checks, 592 geometry checkpoints and 132 PNG files', async () => {
+test('six distinct successful jobs preserve all 1134 checks, 592 geometry checkpoints and 132 PNG files', async () => {
   await withFixture(async folder => {
     const result = await collectFormalGui(folder, options);
-    assert.deepEqual(result.coverage, { contexts: 6, checks: 1128, horizontalCheckpoints: 592 });
+    assert.deepEqual(result.coverage, { contexts: 6, checks: 1134, horizontalCheckpoints: 592 });
     assert.equal(result.pngs, 132);
     assert.equal(result.status, 'passed');
   });

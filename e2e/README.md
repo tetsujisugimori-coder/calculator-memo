@@ -1,3 +1,7 @@
+## PR #71 Backspace追加後の正式GUI契約（2026-12-29 JST・候補）
+
+過去節の1128 checksは当時の契約。現候補は **1134 checks（既存1128＋各条件1件×6）、592 geometry、132 PNG、touch条件ごと1344操作、6条件**。既存の書込み安全検査・故障対照・正式GUIの失敗判定を変更しない。Backspaceの表示・寸法を各条件で検査し、touch時は44×44 CSS px以上を要求する。正式CIでの実測は未確定。
+
 # Stage 3A 独立受入
 
 `node e2e/run-selective-safety-gui.mjs` は既存正式GUIと別の8条件（Chromium/WebKit ×375/390 ×light/dark）を実行する。CSS200%に加えて対象textのcomputed font-sizeを実測して2倍にする対照、原文保持候補/直前再検証、STALEと明示再生成、長ID/数式/未知field、touch/Space/フォーカス復帰、44px/横幅/クリッピング、app set/remove/clear各0・全保存原文不変を検査する。実OS文字拡大の検査ではない。
@@ -86,6 +90,8 @@ The job checks out the exact PR head (not the synthetic merge commit), runs exis
 These are explicitly configured browser contexts, not certified device models. Runtime user agent, viewport, DPR, touch capability, engine version and scenario timestamps are recorded. The mobile scenarios assert coarse-pointer/touch support and observe an actual `touchstart` delivered by the browser for every mobile activation. `navigator.maxTouchPoints` is recorded, not used as a cross-engine acceptance gate: the pinned Linux WebKit reports 0 despite enabled touch emulation. No browser property is spoofed. Every UI button/tab activation uses `locator.tap` in mobile contexts (no forced clicks). Existing keyboard regressions still run separately; `fill` and keyboard calls do not test the iOS software keyboard.
 
 Each scenario actively exercises:
+
+- Issue #5 Backspace acceptance: the visible `⌫ 戻す` button is at least as tall as a standard key in every context; touch contexts at 375px and 390px also require a 44×44px minimum target. Existing click/tap and keyboard deletion checks remain active. This adds one named acceptance check per context without adding a touch activation or screenshot.
 
 - Optional confirmation remarks: 500 UTF-16 units (including Japanese, emoji, newlines and HTML/Markdown-looking text), visible 501-unit rejection without truncation, canceled-close and ordinary-save draft retention, injected quota UNKNOWN with unchanged raw storage and zero retry after API recovery, explicit reload and UI draft reconstruction, a new confirmation held at the Web Locks boundary with disabled input, and clearing only after successful explicit confirmation. Timeline checks distinguish absent legacy remarks from newly saved empty remarks, preserve exact plain text and line breaks, and retain the existing two-theme 200% layout/read-only checks. These extend existing checks without adding screenshots or changing successful-trace policy.
 

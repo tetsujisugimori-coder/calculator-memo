@@ -42,5 +42,5 @@ test('isolated workflow fails normally and retains evidence without changing for
   assert.equal(scenarios.length,6);
   assert.equal(typeof validateCoverage,'function');
   const formal=readFileSync('e2e/aggregate-formal-gui.mjs','utf8');
-  assert.match(formal,/1128/);assert.match(formal,/592/);assert.match(formal,/132/);
+  assert.match(formal,/1134/);assert.match(formal,/592/);assert.match(formal,/132/);
 });

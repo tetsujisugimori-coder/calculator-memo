@@ -8,12 +8,12 @@ import { deflateSync } from 'node:zlib';
 import { auditFormalArtifacts, inspectPng } from './review-formal-artifacts.mjs';
 const expected = { sha: 'a'.repeat(40), tree: 'b'.repeat(40), run: 'synthetic-7', attempt: '1', checksResult: 'success', matrixResult: 'success', aggregateResult: 'success' };
 const conditions = [
-  ['chromium-desktop-1365px', 'chromium', 1365, 1000, false, false, 1, 188, 100],
-  ['chromium-narrow-390px', 'chromium', 390, 1000, false, false, 1, 187, 98],
-  ['chromium-mobile-390px', 'chromium', 390, 844, true, true, 3, 188, 98],
-  ['chromium-mobile-375px', 'chromium', 375, 667, true, true, 2, 188, 98],
-  ['webkit-mobile-390px', 'webkit', 390, 844, true, true, 3, 188, 98],
-  ['webkit-mobile-375px', 'webkit', 375, 667, true, true, 2, 189, 100],
+  ['chromium-desktop-1365px', 'chromium', 1365, 1000, false, false, 1, 189, 100],
+  ['chromium-narrow-390px', 'chromium', 390, 1000, false, false, 1, 188, 98],
+  ['chromium-mobile-390px', 'chromium', 390, 844, true, true, 3, 189, 98],
+  ['chromium-mobile-375px', 'chromium', 375, 667, true, true, 2, 189, 98],
+  ['webkit-mobile-390px', 'webkit', 390, 844, true, true, 3, 189, 98],
+  ['webkit-mobile-375px', 'webkit', 375, 667, true, true, 2, 190, 100],
 ].map(([id, engine, width, height, isMobile, hasTouch, deviceScaleFactor, checks, geometry]) => ({ id, engine, width, height, isMobile, hasTouch, deviceScaleFactor, checks, geometry }));
 const suffixes = ['header', 'guide', 'formula-library-controls', 'basic-math-domain-error', 'variables-dark-result-stress', 'reference-dark-enlarged-picker', 'default-id-unrelated-rollback', 'diagnostics-independent-causes', 'diagnostics-dark-enlarged', 'graph-selected-card', 'graph-error-detail', 'graph-dark-enlarged-selection', 'graph-limit-fallback', 'graph-trial-comparison', 'trial-success', 'trial-failure', 'trial-dark-enlarged-delta', 'protected-dark-large-text', 'normal-memos-after-repair', 'comparison-material-preview', 'comparison-source-detail', 'audit-roundtrip-target'];
 function crc(bytes) {
@@ -54,13 +54,13 @@ async function fixture(action) {
       for (const suffix of suffixes) await writeFile(join(worker, `${c.id}-${suffix}.png`), png(c.width * c.deviceScaleFactor));
       await inventory(folder); workers.push({ id: c.id, status: 'passed', checks: c.checks, geometry: c.geometry, png: 22 });
     }
-    await writeFile(official, JSON.stringify({ ...expected, status: 'passed', mode: 'six-independent-jobs', coverage: { contexts: 6, checks: 1128, horizontalCheckpoints: 592 }, pngs: 132, workers }));
+    await writeFile(official, JSON.stringify({ ...expected, status: 'passed', mode: 'six-independent-jobs', coverage: { contexts: 6, checks: 1134, horizontalCheckpoints: 592 }, pngs: 132, workers }));
     const folder = join(root, `formal-gui-${expected.sha}-1-${conditions[0].id}`), worker = join(folder, conditions[0].id);
     await action({ root, official, folder, worker, provenance: join(worker, 'provenance.json'), outcome: join(folder, 'single-ci-outcomes.json'), image: join(worker, conditions[0].id + '-header.png'), audit: (options = expected) => auditFormalArtifacts(root, official, options) });
   } finally { await rm(temp, { recursive: true, force: true }); }
 }
-test('synthetic full originals produce 6/1128/592/132 and per-file SHA manifest', async () => fixture(async f => {
-  const result = await f.audit(); assert.deepEqual(result.totals, { contexts: 6, checks: 1128, horizontalCheckpoints: 592, pngs: 132 });
+test('synthetic full originals produce 6/1134/592/132 and per-file SHA manifest', async () => fixture(async f => {
+  const result = await f.audit(); assert.deepEqual(result.totals, { contexts: 6, checks: 1134, horizontalCheckpoints: 592, pngs: 132 });
   assert.equal(result.conditions.length, 6); assert.equal(result.conditions.flatMap(c => c.pngs).length, 132);
   assert.ok(result.conditions.every(c => /^[a-f0-9]{64}$/.test(c.inventorySha256) && c.pngs.every(p => /^[a-f0-9]{64}$/.test(p.sha256))));
 }));
@@ -74,8 +74,8 @@ const mutations = [
   ['stale run', f => change(f.outcome, r => { r.run = 'other-run'; }), /run/],
   ['stale attempt', f => change(f.provenance, r => { r.attempt = '2'; }), /attempt/],
   ['failed browser outcome', f => change(f.outcome, r => { r.child.code = 1; }), /1 !== 0/],
-  ['duplicate check', f => change(f.provenance, r => { r.checks[1] = r.checks[0]; }), /187 !== 188/],
-  ['reduced check count', f => change(f.provenance, r => { r.checks.pop(); }), /187 !== 188/],
+  ['duplicate check', f => change(f.provenance, r => { r.checks[1] = r.checks[0]; }), /188 !== 189/],
+  ['reduced check count', f => change(f.provenance, r => { r.checks.pop(); }), /188 !== 189/],
   ['reduced geometry count', f => change(f.provenance, r => { r.screenshotCheckpoints.pop(); }), /99 !== 100/],
   ['wrong condition identity', f => change(f.provenance, r => { r.scenarios[0].id = conditions[1].id; }), /original condition/],
   ['missing named PNG', f => unlink(f.image), /22 original named/],
